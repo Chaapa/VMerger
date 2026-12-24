@@ -1,0 +1,155 @@
+.cloud-draft {
+  padding: 18px 20px;
+  margin-bottom: 16px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--text);
+  min-width: 0;
+}
+.cloud-draft > summary,
+.draft-entry,
+.draft-connection,
+.draft-heading,
+.draft-options {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.draft-entry,
+.draft-connection {
+  justify-content: space-between;
+  font-size: 13px;
+  margin-top: 12px;
+}
+.draft-entry {
+  margin: 0 0 16px;
+  padding: 18px 20px;
+  border-radius: 14px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+}
+.draft-heading label {
+  flex: 0 0 120px;
+}
+.draft-heading small {
+  flex: 1 1 175px;
+}
+.cloud-draft > summary span {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.cloud-draft > summary {
+  cursor: pointer;
+  font-size: 16px;
+  font-weight: 650;
+}
+.cloud-draft > summary::after {
+  content: "+";
+  margin-left: auto;
+}
+.cloud-draft[open] > summary::after {
+  content: "−";
+}
+.cloud-draft > summary span,
+.cloud-draft small {
+  font-size: 13px;
+  font-weight: 450;
+  color: var(--muted);
+  line-height: 1.55;
+}
+.cloud-draft fieldset {
+  display: grid;
+  border: 0;
+  gap: 15px;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 18px 0 0;
+  padding: 0;
+  min-width: 0;
+}
+.cloud-draft fieldset:disabled {
+  opacity: 0.72;
+}
+.cloud-draft fieldset > button {
+  justify-self: start;
+}
+.cloud-draft label {
+  min-width: 0;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.cloud-draft input:not([type="checkbox"]),
+.cloud-draft select,
+.cloud-draft textarea {
+  display: block;
+  width: 100%;
+  margin-top: 5px;
+  padding: 10px 12px;
+  font-size: 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+  background: var(--bg);
+  min-width: 0;
+}
+.cloud-draft input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  margin: 2px 0 0;
+  accent-color: var(--green);
+}
+.draft-sources {
+  max-height: 210px;
+  overflow: auto;
+  padding: 10px 14px;
+  cursor: pointer;
+  background: var(--bg);
+  border-radius: 8px;
+  font-size: 14px;
+}
+.draft-sources summary {
+  font-weight: 550;
+}
+.draft-sources div {
+  margin: 8px 0;
+}
+.draft-sources label,
+.cloud-draft .draft-options label,
+.cloud-draft .draft-consent {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 8px;
+  font-weight: 450;
+  margin: 4px 0;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.draft-review {
+  border-top: 1px solid var(--border);
+  padding-top: 14px;
+  line-height: 1.7;
+}
+.draft-review ol {
+  max-height: 184px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.draft-review small {
+  display: block;
+  margin-top: 8px;
+}
+.draft-review button {
+  margin-right: 8px;
+  margin-bottom: 6px;
+}
+.cloud-draft .error {
+  margin-top: 14px;
+}
+@media (max-width: 850px) {
+  .cloud-draft {
+    padding: 14px;
+  }
+}

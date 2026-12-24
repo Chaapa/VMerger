@@ -1,54 +1,50 @@
-# Native Windows setup without Docker
+# Native Windows setup
 
-Requires Python 3.12, Node.js 22+, pnpm 11.25.0 and Visual Studio Build Tools with C++ desktop development. Binaries/data live in ignored `.local`; no system services are installed.
+## Portable application
+
+See the [Windows guide](../README-Windows.md) for the private ZIP, data, backups, updates and troubleshooting. Open **Start VMerger.cmd**, select **Edit locally** and press **Start editing**. **Open editor** launches a separate window when possible. **Open in browser** launches a tab. Both sign you in automatically. **Service details** shows each component, the data folder and the launch log. The portable build includes the runtime and defaults to `%LOCALAPPDATA%\VMerger`. A second launch signals the existing manager for that data directory. See the [desktop guide](desktop.md) for macOS and Linux.
+
+## Source checkout
+
+Use Windows 11 x64, Python 3.12 x64 with Tk and Visual Studio Build Tools with Desktop development with C++. Double-click **Start VMerger.cmd** for [guided setup](first-run.md). The first run downloads about 550 MB of pinned tools including Node.js and pnpm, plus Python and web packages. Repeat runs reuse the generated files. The following PowerShell command performs setup, starts the services for a readiness check and stops them.
 
 ```powershell
-python -m venv .venv
+py -3.12 -B -m scripts.launcher --smoke --install
+```
+
+For manual development with your own Node.js 24 and pnpm 11.25.0, use these commands from the repository root instead.
+
+```powershell
+py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.lock
 .\.venv\Scripts\python.exe scripts/configure.py
 .\.venv\Scripts\python.exe scripts/bootstrap_windows.py
+pnpm --dir web install --frozen-lockfile
+pnpm --dir web run build
+.\.venv\Scripts\python.exe -m scripts.launcher --smoke
 ```
 
-Set an unused PostgreSQL port, such as `55432`, in `.env`'s DATABASE_URL. configure.py generates passwords; do not replace them with a placeholder such as `change-me`.
+Source mode keeps the root .env, config/ai.toml and .local. The supervisor uses the configured local database, object store and API ports. Fresh installs use 55432, 8333 and 8000. Existing .env values take precedence. Check APP_ORIGIN before launch. The desktop manager deliberately limits all three services to 127.0.0.1. SeaweedFS also needs local ports 9333, 9340, 8888, 12535 and the corresponding gRPC ports including S3, offset by 10000. It runs with master telemetry disabled. Close conflicting services yourself. The launcher checks process creation time, executable, arguments, storage directory and listener identity. It never adopts a process based on a port or PID alone.
+
+`--smoke` waits for migrations, the private bucket, API readiness and the worker queue loop, then stops. For a persistent headless instance use `--headless --no-browser`. From another terminal run the same module with `--stop` to drain work or `--cancel` to cancel an active job and stop. The GUI exposes the same service manager. Use **Stop** before closing the window.
+
+For separate development processes, start with the preparation commands above. Run the following in one terminal.
 
 ```powershell
 .\.venv\Scripts\python.exe scripts/start_native.py
 .\.venv\Scripts\python.exe -m vmerger.initialize
-pnpm --dir web install --frozen-lockfile
-pnpm --dir web run build
 .\.venv\Scripts\python.exe -m uvicorn vmerger.api:app --host 127.0.0.1 --port 8000 --no-access-log
 ```
 
-In another terminal:
+In another terminal run `.\.venv\Scripts\python.exe -m vmerger.worker`. Set EDIT_MODE consistently in both processes. For Vite development set APP_ORIGIN to http://127.0.0.1:5173, restart the API and use `pnpm --dir web run dev`. Restore the built app origin before using the launcher. Stop the manual API and worker with Ctrl+C, then run `.\.venv\Scripts\python.exe scripts/start_native.py --stop`. Never remove pgdata or seaweed to fix a port conflict.
+
+## Build and validate the private ZIP
 
 ```powershell
-.\.venv\Scripts\python.exe -m vmerger.worker
+.\.venv\Scripts\python.exe scripts/build_windows.py
+.\.venv\Scripts\python.exe scripts/test_windows.py dist/VMerger-Windows-x64.zip
 ```
 
-Open http://127.0.0.1:8000 and enter APP_TOKEN from `.env`. Without configured AI credentials, the interface reports unavailable roles while uploads continue working. Choose providers/models in `config/ai.toml`; add their keys later, restart API/worker and analyze existing sources. Self-hosted endpoints are also supported; see [providers](providers.md).
+Build inputs include the frozen web lockfile, a SHA-256 verified CPython standalone distribution, pinned wheels, PostgreSQL and a fresh pgvector build against those binaries. The builder stages the application independently of .venv and verifies imports, executables and ZIP CRCs before replacing the output. The dependency list, checksum and Windows report sit beside the ZIP. `--reuse-web` accepts a previously built web/dist. `--wheels` can point at an offline wheelhouse. [Pinned native versions and digests](../scripts/bootstrap_windows.py) include [EDB PostgreSQL](https://www.enterprisedb.com/download-postgresql-binaries), [pgvector](https://github.com/pgvector/pgvector), [SeaweedFS](https://github.com/seaweedfs/seaweedfs/releases), [Gyan FFmpeg](https://www.gyan.dev/ffmpeg/builds/) and [CPython standalone](https://github.com/astral-sh/python-build-standalone).
 
-For Vite development, set `APP_ORIGIN=http://127.0.0.1:5173`, restart the API and run `pnpm --dir web run dev`. The API remains on port 8000; Vite proxies `/api`. Restore APP_ORIGIN to port 8000 for the built application.
-
-## Verification
-
-```powershell
-.\.venv\Scripts\python.exe -m pytest --integration --cov=vmerger --cov-report=json:.local/coverage.json
-.\.venv\Scripts\python.exe scripts/check_coverage.py
-pnpm --dir web run test
-$env:PLAYWRIGHT_CHANNEL='chrome'
-pnpm --dir web exec playwright test
-```
-
-The browser check uses installed Chrome and a running API with live AI disabled. It creates an empty **Local validation** project; docs/images contains actual interface screenshots. Media tests generate color clips and audio signals as fixtures. See [testing](testing.md) for suite coverage and limitations.
-
-## Shutdown
-
-Stop API and worker with Ctrl+C in their terminals. Stop PostgreSQL with:
-
-```powershell
-& .local/tools/postgres/pgsql/bin/pg_ctl.exe -D .local/pgdata stop -m fast
-```
-
-SeaweedFS runs in the background with its PID in `.local/seaweed.pid`. Verify that PID belongs to `.local/tools/weed/weed.exe` before stopping it. Do not delete `.local/seaweed` or `.local/pgdata`: they contain persistent data.
-
-Downloaded versions and SHA-256 values are pinned in bootstrap_windows.py. Sources: [EDB PostgreSQL binaries](https://www.enterprisedb.com/download-postgresql-binaries), [pgvector](https://github.com/pgvector/pgvector), [SeaweedFS releases](https://github.com/seaweedfs/seaweedfs/releases), [Gyan FFmpeg builds](https://www.gyan.dev/ffmpeg/builds/). These are third-party dependencies; executables are not committed.
+The test uses a new Cyrillic folder with spaces and a disposable VMERGER_DATA_DIR. The child PATH contains System32 only. It refuses to use occupied ports. It verifies V1, V2, re-opening after shutdown, cancellation, worker failure and no orphan processes. The test retains its isolated data under .local/packaging-test for diagnosis. Run the same archive on a clean Windows 11 x64 standard account with networking disabled for an independent acceptance run. The manual [Windows workflow](../.github/workflows/windows-native.yml) builds and tests without publication.

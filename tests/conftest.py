@@ -4,6 +4,16 @@ from uuid import uuid4
 import pytest
 
 
+@pytest.fixture(autouse=True)
+def fixture_routes(request, monkeypatch):
+    # Legacy queue and provider fixtures explicitly exercise AI mode with mocked transports.
+    if request.module.__name__.split(".")[-1] in {"test_integration", "test_providers", "test_failures"}:
+        from vmerger.config import settings
+
+        monkeypatch.setattr(settings(), "edit_mode", "cloud_ai")
+        monkeypatch.setenv("GEMINI_API_KEY", "")
+
+
 def pytest_addoption(parser):
     parser.addoption("--integration", action="store_true", help="Use real PostgreSQL, S3 and FFmpeg")
 

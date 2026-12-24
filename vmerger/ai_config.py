@@ -130,11 +130,47 @@ def api_key(provider: ProviderConfig, local_values: dict) -> str:
 
 
 def credentials(config: RoutingConfig) -> dict[str, str]:
-    local_values = dotenv_values(".env")
+    local_values = dotenv_values(os.getenv("VMERGER_ENV_FILE", ".env"))
     return {name: api_key(provider, local_values) for name, provider in config.providers.items()}
 
 
+def allow_routes(config: RoutingConfig):
+    mode = settings().edit_mode
+    if not settings().uses_providers:
+        raise ValueError("Provider routes are disabled in this mode")
+    if mode == "local_ai":
+        for role in ROLES:
+            for route in [config.route(role), *config.fallbacks.get(role, [])]:
+                provider = config.providers[route.provider]
+                if provider.adapter != "openai_compatible" or urlparse(provider.base_url).hostname not in {
+                    "127.0.0.1",
+                    "::1",
+                }:
+                    raise ValueError("Local AI requires loopback IPs for every route and backup")
+
+
 def public_status():
+    if settings().edit_mode == "on_device":
+        from . import acoustics, dialogue, vision
+        from .offline_runtime import large_ready, ready
+
+        installed = ready(settings().local_models_dir)
+        return {
+            "ai_available": installed,
+            "qwen_4b": installed and large_ready(settings().local_models_dir),
+            "qwen_8b": installed and large_ready(settings().local_models_dir, xl=True),
+            "visual_ai": installed and vision.installed(settings().local_models_dir),
+            "audio_ai": installed
+            and acoustics.available(settings().local_models_dir)
+            and dialogue.filter_ready(settings().local_models_dir),
+            "analysis_available": False,
+            "planning_available": False,
+            "embedding_available": False,
+            "routes": {},
+            "embedding_profile": None,
+            "analysis_mode": "on_device",
+            "config_error": not installed,
+        }
     try:
         config = load_routing()
         keys = credentials(config)
@@ -156,13 +192,20 @@ def public_status():
                 **describe(route),
                 "fallbacks": [describe(backup) for backup in config.fallbacks.get(role, [])],
             }
+        try:
+            allow_routes(config)
+            enabled = True
+        except ValueError:
+            enabled = False
+        full = all(r["configured"] for r in routes.values())
+        if settings().edit_mode == "local_ai" and not full:
+            enabled = False
         return {
-            "ai_available": all(r["configured"] for r in routes.values()),
-            "analysis_available": all(routes[r]["configured"] for r in ("analyst", "embedding")),
-            "planning_available": all(
-                routes[r]["configured"] for r in ("director", "music", "editor", "reviewer")
-            ),
-            "embedding_available": routes["embedding"]["configured"],
+            "ai_available": enabled and full,
+            "analysis_available": enabled and all(routes[r]["configured"] for r in ("analyst", "embedding")),
+            "planning_available": enabled
+            and all(routes[r]["configured"] for r in ("director", "music", "editor", "reviewer")),
+            "embedding_available": enabled and routes["embedding"]["configured"],
             "routes": routes,
             "embedding_profile": config.embedding_profile,
             "analysis_mode": "native_video" if routes["analyst"]["adapter"] == "gemini" else "sampled_frames",

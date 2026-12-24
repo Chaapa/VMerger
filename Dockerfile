@@ -19,5 +19,6 @@ COPY config/ config/
 COPY --from=web /web/dist web/dist
 RUN useradd --uid 10001 --create-home vmerger
 USER vmerger
+RUN mkdir -p /home/vmerger/.local/accounts && chmod 700 /home/vmerger/.local/accounts
 EXPOSE 8000
 CMD ["python", "-m", "uvicorn", "vmerger.api:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]

@@ -1,0 +1,419 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VMerger · Просмотр монтажа</title>
+<style>
+:root{color-scheme:dark;--base:#101312;--panel:#181c1b;--stroke:#303633;--ink:#f2f4ef;--muted:#a6afa8;--green:#c4f588;--amber:#ffd292}
+*{box-sizing:border-box}
+body{margin:0 auto;background:var(--base);color:var(--ink);font:15px/1.48 "Segoe UI",system-ui,sans-serif}
+button,input,select{font:inherit;color:inherit;border:1px solid var(--stroke);border-radius:8px;background:var(--panel);padding:10px 15px;cursor:pointer}
+input{cursor:text;background:var(--base)}
+button:hover,select:hover{border-color:#717e77;background:#262d29}
+:focus-visible{outline:2px solid var(--green);outline-offset:3px}
+button:disabled{opacity:.55;cursor:default}
+strong,h1,h2{font-weight:600}
+h1,h2,p{margin:0}
+header,main{max-width:1536px;margin:auto;padding:0 3vw}
+header,.brand,#tabs,.spread,.details,.current,.intro,.plot-head,#filters,.meta,form,.entry,.item-top{display:flex;align-items:center;gap:12px}
+header,.spread,.plot-head,.intro,.current,.item-top{justify-content:space-between}
+header{height:80px}
+header .brand{font-size:21px;font-weight:650;letter-spacing:-.7px;gap:8px}
+header svg{display:block}
+header .caption{font-size:14px;font-weight:400;letter-spacing:0;border-left:1px solid var(--stroke);padding-left:14px;margin-left:6px;color:var(--muted)}
+#tabs{gap:4px;padding:4px;background:var(--panel);border-radius:11px}
+#tabs button{background:transparent;border:0;padding:7px 16px;color:var(--muted);font-weight:500}
+#tabs button[aria-pressed=true]{background:#353c37;color:white}
+#export{display:flex;align-items:center;gap:9px;font-weight:550;font-size:14px}
+main{padding-bottom:32px}
+.intro{border-top:1px solid var(--stroke);padding:22px 0}
+h1{font-size:clamp(24px,2.1vw,36px);line-height:1.2;letter-spacing:-1px}
+.intro p{margin-top:5px;color:var(--muted);font-size:14px}
+.details{gap:28px;flex-wrap:wrap}
+.details div{display:grid;gap:1px}
+.details span,.sub,.meta,.plot-head span{font-size:13px;color:var(--muted)}
+.details strong{font-size:21px;font-variant-numeric:tabular-nums;letter-spacing:-.5px}
+.columns{display:grid;grid-template-columns:minmax(0,1.95fr) minmax(345px,1fr);align-items:stretch;gap:24px}
+video{width:100%;aspect-ratio:16/9;display:block;background:#060806;border-radius:12px}
+section,aside{min-width:0}
+.current{padding:10px 2px;color:var(--muted);font-size:13px;flex-wrap:wrap;gap:5px 12px}
+#pos{font-variant-numeric:tabular-nums;color:var(--green)}
+#warning,.warn{color:var(--amber)}
+#warning:empty{display:none}
+#warning{margin-bottom:12px}
+#notice{display:flex;justify-content:space-between;align-items:center;gap:6px 12px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin:0 0 16px}
+#notice a{color:var(--green);text-underline-offset:4px}
+form{padding:12px 0 0;gap:8px;border-top:1px solid var(--stroke)}
+form input{flex:1;min-width:0}
+form button{background:var(--green);color:#18260f;font-weight:600;border-color:transparent}
+form button:hover{background:#d6ff9e}
+#hint{font-size:13px;color:var(--muted);margin:7px 0 0}
+aside{background:var(--panel);border:1px solid var(--stroke);border-radius:13px;display:flex;flex-direction:column;overflow:hidden}
+#filters{gap:14px;flex-wrap:wrap;padding:6px 16px 0;border-bottom:1px solid var(--stroke)}
+#filters button{padding:10px 0 12px;line-height:1.5;font-size:14px;font-weight:550;color:var(--muted);border:0;border-radius:0;background:transparent;border-bottom:2px solid transparent}
+#filters button:hover{color:white}
+#filters button[aria-pressed=true]{border-bottom-color:var(--green);color:var(--green)}
+#summary{padding:14px 16px;font-size:13px;line-height:1.55;border-bottom:1px solid var(--stroke);color:var(--muted)}
+#summary button{display:block;color:var(--green);border:0;background:transparent;font-size:13px;font-weight:600;padding:4px 0 0}
+#summary button:hover{text-decoration:underline}
+#items{flex:1 1 0;overflow-y:auto;scrollbar-color:#434d44 transparent;scrollbar-width:thin}
+.entry{border-bottom:1px solid var(--stroke);gap:0;align-items:stretch}
+.entry:last-child{border:0}
+.entry button{border:0;border-radius:0;text-align:left;background:transparent}
+.entry button:hover{background:#222925}
+.jump{display:flex;flex-direction:column;flex:1;gap:6px;padding:15px 16px;min-width:0;overflow-wrap:anywhere;line-height:1.48}
+.jump:hover time{text-decoration:underline}
+.item-top{width:100%;font-size:13px;justify-content:start;flex-wrap:wrap;gap:10px}
+time{font-variant-numeric:tabular-nums;color:var(--green);font-weight:600}
+.tag{color:var(--muted);font-weight:500}
+.change{color:var(--amber)}
+.keep{color:#ace5c2}
+.remove{color:var(--muted);font-size:20px;align-self:start;padding:9px 13px}
+.entry.pair{display:block;padding-bottom:14px}
+.pair .jump{width:100%;padding-bottom:10px}
+.pair .compare{font-size:13px;font-weight:600;display:block;margin-left:16px;border:1px solid #53644c;border-radius:7px;padding:6px 12px;color:var(--green)}
+.pair .compare:hover{background:#273321}
+dialog{border:1px solid #424b40;background:var(--panel);color:var(--ink);border-radius:16px;width:min(760px,94vw);padding:17px}
+dialog::backdrop{background:#060805dc}
+dialog #close{line-height:1;font-size:22px;border:0;padding:7px 10px}
+dialog video{margin:12px 0}
+dialog .switch{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+dialog .switch button{font-size:14px;padding:8px 13px;border-color:#485149}
+dialog .switch [aria-pressed=true]{background:var(--green);border-color:transparent;color:var(--base);font-weight:600}
+dialog #pick{margin-left:auto}
+dialog p{margin:10px 0 0;color:var(--muted);font-size:14px}
+.plot-head{margin:24px 0 12px;align-items:baseline;gap:8px;flex-wrap:wrap}
+h2{font-size:18px;letter-spacing:-.35px}
+#plot{display:flex;gap:5px}
+#plot button{position:relative;flex:1;min-width:0;display:grid;gap:3px;text-align:left;padding:9px 10px 11px;overflow:hidden;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+#plot b{color:var(--ink);font-weight:600}
+#plot button::after{position:absolute;content:"";height:3px;width:var(--height);background:#646e65;bottom:0}
+#plot [aria-current=true]::after{background:var(--green)}
+#plot [aria-current=true]{border-color:#829970;color:var(--green);background:#20291f}
+#numbers{margin-top:20px;padding:15px 0;color:var(--muted);font-size:13px;border-top:1px solid var(--stroke)}
+#numbers summary{cursor:pointer;color:var(--ink);font-size:15px}
+#numbers div{margin-top:10px;display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:7px 18px}
+#numbers p{margin-top:12px}
+@media(min-width:1000px) and (max-width:1230px){#filters{gap:9px;padding-left:12px;padding-right:10px}#filters button{font-size:13px}#summary{padding:9px 12px}.details{gap:18px}}
+@media(max-width:999px){
+ .columns{grid-template-columns:1fr;gap:16px}
+ header{height:auto;flex-wrap:wrap;padding-top:15px;padding-bottom:15px}
+ #tabs{order:3;flex:1 0 100%;justify-content:center}
+ #tabs button{flex:1;padding:7px 5px}
+ #items{flex:auto;max-height:405px}
+ .intro{padding:14px 0;align-items:start;gap:10px;flex-direction:column}
+ .details{gap:9px 20px}
+ .details strong{font-size:17px}
+}
+@media(max-width:660px){
+ body{font-size:14px}
+ header .caption{display:none}
+ header .brand{font-size:18px}
+ main,header{padding-left:14px;padding-right:14px}
+ .details{display:grid;grid-template-columns:repeat(4,auto);width:100%;gap:6px}
+ .details span{font-size:12px}
+ #export{font-size:13px;padding:8px 11px}
+ form{display:grid;grid-template-columns:auto 1fr}
+ form input{grid-column:span 2;grid-row:1;width:100%}
+ form select{max-width:160px}
+ .current,#hint{font-size:12px}
+ #filters{gap:6px 13px;flex-wrap:wrap;padding:4px 12px 0}
+ #filters button{font-size:13px;padding:8px 0}
+ #plot{display:grid;grid-template-columns:repeat(5,1fr)}
+ #plot button{padding:6px 7px;gap:1px;font-size:12px}
+ .plot-head{margin-top:16px}
+}
+</style>
+</head>
+<body>
+<header>
+ <div class="brand"><svg width="26" height="24" viewBox="0 0 26 24" fill="none" aria-hidden="true"><path d="M1 3h7l5 11 5-11h7l-9 19h-6Z" fill="#c4f588"/><path d="m11 3 2 5 2-5Z" fill="#fff"/></svg>VMerger<span class="caption">Просмотр монтажа</span></div>
+ <nav id="tabs" aria-label="Фильм"></nav>
+ <button id="export"><svg width="16" height="16" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.5" fill="none" aria-hidden="true"><path d="M8 1v9m-4-4 4 4 4-4M2 10v4h12v-4"/></svg>Скачать метки</button>
+</header>
+<main>
+ <div class="intro">
+  <div><h1 id="title"></h1><p id="subtitle"></p></div>
+  <div class="details" id="stats"></div>
+ </div>
+ <p id="warning" role="alert"></p>
+ <div id="notice"><span id="private"></span><a id="copy" target="_blank" rel="noopener" hidden>Открыть фильм после ручных правок ↗</a></div>
+ <div class="columns">
+  <section aria-label="Видео">
+   <video controls id="film" playsinline preload="auto"></video>
+   <div class="current"><span id="pos"></span><span id="now"></span></div>
+   <form autocomplete="off">
+    <select id="action" aria-label="Действие"><option value="change">Исправить</option><option value="keep">Оставить</option><option value="speech">Обрыв речи</option></select>
+    <input id="comment" placeholder="Комментарий к текущему кадру" aria-label="Комментарий" maxlength="600">
+    <button id="mark" type="submit">Поставить метку</button>
+   </form>
+   <p id="hint" role="status">При вводе видео встаёт на паузу. Метки сохраняются в этом браузере.</p>
+  </section>
+  <aside>
+   <nav id="filters" aria-label="Список моментов"></nav>
+   <p id="summary"></p>
+   <div id="items"></div>
+  </aside>
+ </div>
+ <div class="plot-head"><h2>Смены планов по минутам</h2><span>Выберите минуту для перехода</span></div>
+ <div id="plot"></div>
+ <details id="numbers"><summary>Техническая проверка</summary><div id="metrics"></div>
+  <p>Проверено полное декодирование аудио и видео. Длительности планов и вставок взяты из монтажного листа. Проверка приватности охватывает выборочные кадры. Перед публикацией просмотрите весь фильм.</p>
+ </details>
+</main>
+<dialog id="comparison" aria-labelledby="sampleTitle">
+ <div class="spread"><h2 id="sampleTitle"></h2><button id="close" aria-label="Закрыть сравнение">×</button></div>
+ <video id="sample" controls playsinline></video>
+ <div class="switch">
+  <button id="before">До</button><button id="after">После</button>
+  <button id="pick">Отметить выбор</button>
+ </div>
+ <p id="description"></p>
+ <p>Оба фрагмента равны по длине. Выбор сохраняется как метка. Основной фильм останется без изменений.</p>
+</dialog>
+<script type="application/json" id="data">__LONG_FILMS__</script>
+<script>
+"use strict";
+const get=id=>document.getElementById(id);
+const films=JSON.parse(get("data").textContent), video=get("film");
+const node=(tag,text,cls)=>{const el=document.createElement(tag);if(text!=null)el.textContent=text;if(cls)el.className=cls;return el};
+const num=(n,d=1)=>n.toLocaleString("ru-RU",{maximumFractionDigits:d});
+const time=t=>[Math.floor(t/60),Math.floor(t%60)].map(n=>String(n).padStart(2,"0")).join(":");
+const span=s=>num(s.end-s.at,2)+" с";
+const headings={notes:"Разбор",alerts:"Проверить",inserts:"Вставки",chapters:"Главы",marks:"Метки"};
+const actions={change:"Исправить",keep:"Оставить",speech:"Обрыв речи",option:"Вариант"};
+const reasons={shake:"Дрожание камеры",static:"Статичный кадр",dark:"Тёмный кадр",speech:"Личные данные в речи",screen:"Экран",contact:"Контакты",keypad:"Клавиатура",document:"Документ",payment:"Оплата"};
+const inserts={insert:"Перебивка",memory:"Возврат к прошлому",J:"J-склейка",L:"L-склейка"};
+const key=f=>"vmerger.long.1."+f.stats.output_sha256;
+const marks=films.map(f=>{
+ try{
+  const arr=JSON.parse(localStorage.getItem(key(f))||"[]");
+  if(Array.isArray(arr))return arr.filter(m=>m&&Object.hasOwn(actions,m.kind)&&Number.isFinite(m.at)&&m.at>=0&&m.at<f.stats.video_s&&typeof m.text==="string");
+ }catch{}
+ return [];
+});
+const drafts=films.map(()=>({comment:"",kind:"change",pos:0}));
+let idx=-1, movie, currentMinute=-1, pending=0;
+function findShot(t){
+ return movie.shots.find(s=>t>=s.at&&t<s.end)||movie.shots.at(-1);
+}
+function seek(t,context=0){
+ const target=Math.min(movie.stats.video_s-.04,Math.max(0,t-context));
+ pending=target;
+ if(video.readyState>=1)video.currentTime=target;
+ video.play().catch(()=>{});
+}
+function btn(label,click,cls){
+ const b=node("button",label,cls);
+ b.type="button";b.onclick=click;return b;
+}
+function alerts(){
+ const r=movie.stats, items=[];
+ const add=(at,label,text)=>items.push({at,label,text});
+ for(const v of r.privacy_flags)add(v.at,"Приватность",reasons[v.kind]||v.kind);
+ for(const v of r.picture_checks)add(v.at,"Изображение",reasons[v.kind]||v.kind);
+ for(const t of r.audio_checks)add(t,"Звук","Проверить уровень и разборчивость.");
+ if(r.opening_in_speech)add(0,"Начало фильма","Первый кадр внутри интервала речи. Слышно первое слово целиком?");
+ for(const t of r.listen_s){
+  if(!r.speech_gaps.some(g=>g.at===t))add(t,"Речь","Склейка внутри интервала речи. Слышен обрыв фразы?");
+ }
+ for(const x of r.speech_gaps)add(x.at,"Пропуск в речи","Вырезано "+num(x.duration,2)+" с внутри одной реплики из той же записи.");
+ for(const t of r.additional_tail_s)add(t,"Конец фразы","Смена плана между двумя отрезками речи почти без паузы. Успели договорить?");
+ for(const t of r.similar_at)add(t,"Повтор","Соседние планы похожи по яркости и композиции.");
+ for(const x of r.dark)add(x.at,"Затемнение",num(x.duration)+" с почти чёрного изображения.");
+ for(const x of r.quiet)add(x.at,"Тишина",num(x.duration)+" с очень тихого звука.");
+ for(const s of movie.shots){
+  const n=Math.round((s.end-s.at)*1000);
+  if(n>12000||n<750)add(s.at,n>12000?"Длинный план":"Короткий план",span(s)+" · сцена "+s.clip);
+ }
+ return items.sort((a,b)=>a.at-b.at);
+}
+function describe(s){
+ const audio=movie.clips[s.clip-1].source;
+ return "Сцена "+s.clip+" · видео №"+s.source+(s.source===audio?"":" · звук №"+audio);
+}
+function renderList(name,examplesOnly=false){
+ const board=get("items"), summary=get("summary");
+ let list, text, toggle;
+ if(name==="notes"){
+  const examples=movie.notes.filter(n=>n.preview), edits=movie.notes.filter(n=>n.kind==="change").length;
+  list=examplesOnly?examples:movie.notes;
+  text=movie.notes.length?"Рекомендовано правок — "+edits+" ("+num(60*edits/movie.stats.video_s,2)+" в минуту). Это предварительная оценка.":"Здесь появятся рекомендации по монтажу. Пока можно проверить сигналы автоматики.";
+  if(examples.length)toggle=btn(examplesOnly?"Все замечания ("+movie.notes.length+")":"Только сравнения ("+examples.length+")",()=>renderList(name,!examplesOnly));
+ }else if(name==="alerts"){
+  list=alerts();
+  text="Сигналов для проверки — "+list.length+". Каждое место требует просмотра. Один момент может отмечаться несколько раз.";
+ }else if(name==="inserts"){
+  list=movie.shots.filter(s=>s.kind!=="main").map(s=>({at:s.at,label:inserts[s.kind]+" · "+span(s),text:describe(s)}));
+  text="Вставок поверх звука основной сцены — "+list.length+". Проверьте, как сочетаются картинка и речь.";
+ }else if(name==="chapters"){
+  list=movie.chapters.map((c,i)=>({...c,label:time(Math.round((movie.chapters[i+1]?.at||movie.stats.video_s)-c.at)),text:c.title}));
+  text="Главы из монтажного листа. Переход в начало главы.";
+ }else{
+  list=marks[idx];
+  const edits=list.filter(m=>m.kind!=="keep").length;
+  text=list.length?"Моих меток — "+list.length+". На правку — "+edits+" ("+num(60*edits/movie.stats.video_s,2)+" в минуту). Фильм остаётся без изменений.":"Добавьте метку под видео. В файл сохраняются ваши решения по всем фильмам.";
+ }
+ summary.textContent=text;
+ if(toggle)summary.append(toggle);
+ get("filters").querySelector('[data-tab=marks]').textContent="Метки"+(marks[idx].length?" "+marks[idx].length:"");
+ for(const b of get("filters").children)b.setAttribute("aria-pressed",b.dataset.tab===name);
+ board.replaceChildren();
+ for(const [i,item] of list.entries()){
+  const entry=node("div",null,"entry");
+  const jump=btn(null,()=>seek(item.at,name==="chapters"?0:2),"jump"), top=node("span",null,"item-top");
+  const label=item.label||actions[item.kind];
+  top.append(node("time",time(Math.round(item.at))),node("span",label,"tag "+(item.kind||"")));
+  jump.append(top);
+  if(item.text)jump.append(node("span",item.text));
+  if(name==="marks")jump.append(node("span",describe(findShot(item.at)),"sub"));
+  entry.append(jump);
+  if(name==="notes"&&item.preview){
+   entry.classList.add("pair");
+   const chosen=marks[idx].find(m=>m.example?.after===item.preview.after);
+   if(chosen)jump.append(node("span",chosen.kind==="keep"?"Выбрано · до":"Выбрано · после","sub"));
+   entry.append(btn("Сравнить до и после",()=>compare(item,examplesOnly),"compare"));
+  }
+  if(name==="marks"){
+   const remove=btn("×",()=>{marks[idx].splice(i,1);save("Метка удалена.");renderList(name)},"remove");
+   remove.setAttribute("aria-label","Удалить метку "+time(item.at));entry.append(remove);
+  }
+  board.append(entry);
+ }
+ board.scrollTop=0;
+}
+const dialog=get("comparison"), sample=get("sample");
+function compare(item,examplesOnly){
+ video.pause();
+ const info=item.preview;
+ const prefix=movie.stats.dataset+"/previews/"+String(info.number).padStart(2,"0")+"-";
+ get("sampleTitle").textContent="Склейка в "+time(Math.round(item.at));
+ get("description").textContent=item.text;
+ let selected;
+ function show(side){
+  selected=side;
+  for(const key of ["before","after"])get(key).setAttribute("aria-pressed",key===side);
+  sample.src=prefix+side+".mp4";
+  get("pick").textContent=side==="before"?"Оставить как было":"Выбрать правку";
+  sample.play().catch(()=>{});
+ }
+ get("before").onclick=()=>show("before");
+ get("after").onclick=()=>show("after");
+ get("pick").onclick=()=>{
+  const keep=selected==="before";
+  marks[idx]=marks[idx].filter(m=>m.example?.at!==item.at);
+  marks[idx].push({
+   at:item.at,kind:keep?"keep":"change",text:keep?"Оставить исходный монтаж.":item.text,
+   example:{...info,selected}
+  });
+  marks[idx].sort((a,b)=>a.at-b.at);save("Выбор сохранён.");dialog.close();
+  const top=get("items").scrollTop;renderList("notes",examplesOnly);get("items").scrollTop=top;
+ };
+ dialog.showModal();show("before");
+}
+get("close").onclick=()=>dialog.close();
+dialog.addEventListener("close",()=>{sample.pause();sample.removeAttribute("src");sample.load()});
+function save(msg){
+ try{
+  localStorage.setItem(key(movie),JSON.stringify(marks[idx]));
+  get("hint").textContent=msg+" Метки хранятся в этом браузере.";
+ }catch{
+  get("hint").textContent="Браузер блокирует сохранение. Скачайте метки перед закрытием.";
+ }
+}
+function refresh(){
+ const t=video.currentTime, s=findShot(t);
+ get("pos").textContent=time(t)+" / "+time(Math.round(movie.stats.video_s));
+ get("now").textContent=describe(s)+(s.kind!=="main"?" · "+inserts[s.kind]:"");
+ const min=Math.floor(Math.min(t,movie.stats.video_s-.01)/60);
+ if(currentMinute===min)return;
+ currentMinute=min;
+ Array.from(get("plot").children).forEach((b,i)=>b.setAttribute("aria-current",i===min));
+}
+function choose(index){
+ if(index===idx)return;
+ if(idx>=0)drafts[idx]={comment:get("comment").value,kind:get("action").value,pos:video.ended?0:video.currentTime};
+ idx=index;movie=films[idx];const r=movie.stats;
+ currentMinute=-1;pending=drafts[idx].pos;
+ video.pause();video.src=movie.file;
+ get("mark").disabled=true;
+ get("action").value=drafts[idx].kind;
+ get("comment").value=drafts[idx].comment;
+ get("hint").textContent="При вводе видео встаёт на паузу. Метки сохраняются в этом браузере.";
+ get("title").textContent=movie.title;
+ get("subtitle").textContent=r.assets+" видео · "+time(Math.round(r.input_s))+" → "+time(Math.round(r.video_s))+" · Звук камеры";
+ get("warning").textContent=r.integrity_ok&&r.target_ok?"":"Есть отклонения в технической проверке.";
+ get("private").textContent="Автомонтаж · только для личного просмотра."+(r.privacy_flags.some(x=>x.kind==="speech")?" В речи возможны личные данные.":"");
+ get("copy").hidden=!movie.edit;
+ if(movie.edit)get("copy").href=movie.edit;else get("copy").removeAttribute("href");
+ Array.from(get("tabs").children).forEach((b,i)=>b.setAttribute("aria-pressed",i===idx));
+ get("stats").replaceChildren();
+ for(const [v,k] of [[r.picture_sources+" / "+r.assets,"В кадре"],[r.views,"Планов"],[r.inserts,"Вставок"],[num(r.longest_view_s)+" с","Макс. план"]]){
+  const el=node("div");el.append(node("strong",v),node("span",k));get("stats").append(el);
+ }
+ const max=Math.max(1,...r.by_minute.map(m=>m.cuts));
+ get("plot").replaceChildren();
+ for(const m of r.by_minute){
+  const b=btn(null,()=>seek(m.at));
+  b.append(node("span",time(m.at)),node("b",m.cuts));
+  b.title="Смен планов — "+m.cuts+". Источников — "+m.sources+". Вставок — "+m.inserts;
+  b.setAttribute("aria-label",time(m.at)+". "+b.title);
+  b.style.setProperty("--height",100*m.cuts/max+"%");
+  get("plot").append(b);
+ }
+ const values=[
+  r.integrity_ok?"Техническая проверка пройдена":"Нарушена целостность",
+  "Отклонение от цели · "+num(r.target_error_s,3)+" с",
+  "Разница длин дорожек · "+num(r.stream_delta_ms,2)+" мс",
+  "Повтор исходных отрезков · "+num(r.reuse_s,3)+" с",
+  "Склейки в речи · "+(r.speech_risk==null?"нет оценки":r.speech_risk+" из "+r.joins),
+  "Ещё концовок для проверки · "+r.additional_tails,
+  "Темнота · "+num(r.dark_s)+" с",
+  "Тишина · "+num(r.quiet_s)+" с",
+  "Медиана плана · "+num(r.median_view_s,2)+" с",
+  "Планы дольше 12 с · "+r.long_views,
+  "Макс. доля источника · "+num(r.largest_source_pct)+"%",
+  "Кадры на проверке · "+r.reviewed_frames,
+  "Сигналы приватности · "+r.privacy_flags.length
+ ];
+ get("metrics").replaceChildren(...values.map(t=>node("span",t)));
+ renderList(movie.notes.length?"notes":"alerts");refresh();
+}
+video.addEventListener("loadedmetadata",()=>{
+ video.currentTime=Math.max(0,Math.min(pending,video.duration-.04));
+ get("mark").disabled=false;
+ refresh();
+});
+video.addEventListener("timeupdate",refresh);
+video.addEventListener("error",()=>{get("warning").textContent="Видео недоступно. Откройте страницу в папке с фильмами."});
+get("comment").addEventListener("focus",()=>video.pause());
+get("action").addEventListener("change",()=>video.pause());
+document.querySelector("form").onsubmit=e=>{
+ e.preventDefault();video.pause();
+ const at=Math.max(0,Math.min(Math.round(video.currentTime*1000)/1000,movie.stats.video_s-.001));
+ marks[idx].push({at,kind:get("action").value,text:get("comment").value.trim()});
+ marks[idx].sort((a,b)=>a.at-b.at);get("comment").value="";
+ save("Метка добавлена в "+time(at)+".");renderList("marks");
+};
+get("export").onclick=()=>{
+ const results=films.map((f,i)=>({
+  dataset:f.stats.dataset,output_sha256:f.stats.output_sha256,
+  marks:marks[i].map(m=>{
+   const shot=f.shots.find(s=>m.at>=s.at&&m.at<s.end)||f.shots.at(-1);
+   return {...m,picture:shot,audio:f.clips[shot.clip-1]};
+  })
+ }));
+ const data=JSON.stringify({format:"vmerger-review-1",films:results},null,2);
+ const link=node("a");link.download="vmerger-review.json";
+ link.href=URL.createObjectURL(new Blob([data],{type:"application/json"}));
+ link.click();setTimeout(()=>URL.revokeObjectURL(link.href),10000);
+};
+films.forEach((f,i)=>get("tabs").append(btn(f.title,()=>choose(i))));
+for(const [id,title] of Object.entries(headings)){
+ const b=btn(title,()=>renderList(id));b.dataset.tab=id;get("filters").append(b);
+}
+choose(0);
+</script>
+</body>
+</html>

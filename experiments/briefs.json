@@ -1,0 +1,184 @@
+[
+  {
+    "id": 1,
+    "split": "development",
+    "kind": "cut",
+    "prompt": "Show red for 2 seconds then green for 3.",
+    "expected": "A2 B3"
+  },
+  {
+    "id": 2,
+    "split": "development",
+    "kind": "revision",
+    "prompt": "Keep the first five seconds. Replace blue with three seconds of yellow.",
+    "expected": "A2 B3 D3"
+  },
+  {
+    "id": 3,
+    "split": "development",
+    "kind": "missing",
+    "prompt": "Finish on a beach sunset.",
+    "expected": "refuse"
+  },
+  {
+    "id": 4,
+    "split": "development",
+    "kind": "sound",
+    "prompt": "Use 2 seconds of green. Keep it silent.",
+    "expected": "B2"
+  },
+  {
+    "id": 5,
+    "split": "held_out",
+    "kind": "cut",
+    "prompt": "Make a four-second red, green, blue and yellow countdown with one second per colour.",
+    "expected": "A1 B1 C1 D1"
+  },
+  {
+    "id": 6,
+    "split": "held_out",
+    "kind": "cut",
+    "prompt": "Make a six-second edit from yellow, blue and red in that order. Give each colour equal time.",
+    "expected": "D2 C2 A2"
+  },
+  {
+    "id": 7,
+    "split": "held_out",
+    "kind": "cut",
+    "prompt": "Show blue for 0.25 seconds, then yellow for 0.75 seconds.",
+    "expected": "C0.25 D0.75"
+  },
+  {
+    "id": 8,
+    "split": "held_out",
+    "kind": "cut",
+    "prompt": "Use red twice, with a second of green between the two 1.5 second clips.",
+    "expected": "A1.5 B1 A1.5"
+  },
+  {
+    "id": 9,
+    "split": "held_out",
+    "kind": "cut",
+    "prompt": "Use every source at full length, in reverse alphabetical order.",
+    "expected": "D4 C4 B4 A4"
+  },
+  {
+    "id": 10,
+    "split": "held_out",
+    "kind": "cut",
+    "prompt": "Use the last two seconds of red and the first two seconds of blue.",
+    "expected": "A2@2 C2"
+  },
+  {
+    "id": 11,
+    "split": "held_out",
+    "kind": "revision",
+    "prompt": "Keep the first five seconds. Shorten the blue ending by one second.",
+    "expected": "A2 B3 C2"
+  },
+  {
+    "id": 12,
+    "split": "held_out",
+    "kind": "revision",
+    "prompt": "Keep the first five seconds. Replace the end with yellow for two seconds and red for one.",
+    "expected": "A2 B3 D2 A1"
+  },
+  {
+    "id": 13,
+    "split": "held_out",
+    "kind": "revision",
+    "prompt": "Keep the first five seconds and remove everything after that.",
+    "expected": "A2 B3"
+  },
+  {
+    "id": 14,
+    "split": "held_out",
+    "kind": "revision",
+    "prompt": "Keep the first five seconds and add a fade to the beginning of the last clip.",
+    "expected": "A2 B3 C3:fade"
+  },
+  {
+    "id": 15,
+    "split": "held_out",
+    "kind": "revision",
+    "prompt": "Keep the first five seconds, switch the blue ending to monochrome.",
+    "expected": "A2 B3 C3:monochrome"
+  },
+  {
+    "id": 16,
+    "split": "held_out",
+    "kind": "revision",
+    "prompt": "Keep the first five seconds. Use the last second of yellow with the warm effect at the end.",
+    "expected": "A2 B3 D1@3:warm"
+  },
+  {
+    "id": 17,
+    "split": "held_out",
+    "kind": "conflict",
+    "prompt": "Keep the first five seconds exactly. Replace the middle green clip with red.",
+    "expected": "refuse"
+  },
+  {
+    "id": 18,
+    "split": "held_out",
+    "kind": "conflict",
+    "prompt": "Lock the opening five seconds and make the entire film last 3 seconds.",
+    "expected": "refuse"
+  },
+  {
+    "id": 19,
+    "split": "held_out",
+    "kind": "conflict",
+    "prompt": "Use 0.1 seconds of red, with no other clips.",
+    "expected": "refuse"
+  },
+  {
+    "id": 20,
+    "split": "held_out",
+    "kind": "conflict",
+    "prompt": "Use an uninterrupted 6 seconds from the red source at original speed.",
+    "expected": "refuse"
+  },
+  {
+    "id": 21,
+    "split": "held_out",
+    "kind": "missing",
+    "prompt": "Keep the first five seconds and switch the last shot to a rooftop without an effect.",
+    "expected": "refuse"
+  },
+  {
+    "id": 22,
+    "split": "held_out",
+    "kind": "missing",
+    "prompt": "Use a licensed jazz track from this project for the entire film.",
+    "expected": "refuse"
+  },
+  {
+    "id": 23,
+    "split": "held_out",
+    "kind": "sound",
+    "prompt": "Open on the high tone for two seconds, then use three silent seconds, then the low tone for one second.",
+    "expected": "C2 B3 A1"
+  },
+  {
+    "id": 24,
+    "split": "held_out",
+    "kind": "sound",
+    "prompt": "Show yellow for 3 seconds with its original sound, then green for 1 second. No music.",
+    "expected": "D3 B1"
+  },
+  {
+    "id": 25,
+    "split": "held_out",
+    "kind": "sound",
+    "prompt": "Keep the first five seconds. Replace the high tone with the middle tone for three seconds.",
+    "expected": "A2 B3 D3"
+  },
+  {
+    "id": 26,
+    "split": "held_out",
+    "kind": "sound",
+    "prompt": "Use the silent source only, from second 1 to second 3.",
+    "expected": "B2@1"
+  }
+]

@@ -1,9 +1,9 @@
 """Verify a successful authenticated scrape and the provisioned Grafana dashboard."""
 import base64
 import json
-from pathlib import Path
 import time
 import urllib.request
+from pathlib import Path
 
 values = dict(line.split("=", 1) for line in Path(".env").read_text().splitlines()
               if "=" in line and not line.startswith("#"))

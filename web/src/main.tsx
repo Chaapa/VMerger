@@ -6,6 +6,7 @@ import {
   ArrowUp,
   BarChart3,
   Check,
+  Bot,
   ChevronRight,
   Film,
   FolderOpen,
@@ -28,28 +29,81 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import type { Project, Snapshot } from "./types";
+import type { Project, Snapshot, SavedSong, Asset } from "./types";
 import { percentile, summarize } from "./metrics";
 import "./style.css";
+import { Timeline } from "./Timeline";
+import { JobProgress } from "./JobProgress";
+import { ModelCard, ModelHub } from "./ModelHub";
+import {
+  describe,
+  restoreChoice,
+  rememberChoice,
+  type CloudRoute,
+} from "./modelRoutes";
 
-async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const response = await fetch("/api" + path, {
-    ...options,
-    headers: {
-      "Content-Type": "application/json",
-      "X-VMerger-Request": "1",
-      ...options.headers,
-    },
+import { api, ApiError, durationLabel } from "./api";
+
+function startHandoff() {
+  const params = new URLSearchParams(location.hash.slice(1));
+  if (!params.has("launch")) return;
+  history.replaceState(null, "", location.pathname);
+  return api("/session/desktop", {
+    method: "POST",
+    body: JSON.stringify({ token: params.get("launch") }),
   });
-  if (response.status === 401)
-    window.dispatchEvent(new Event("session-expired"));
-  const data = await response.json();
-  if (!response.ok)
-    throw new Error(
-      typeof data.detail === "string" ? data.detail : "Please check your input",
-    );
-  return data;
 }
+// One exchange per document, including under React Strict Mode.
+const showModels =
+  new URLSearchParams(location.hash.slice(1)).get("models") === "1";
+const handoff = startHandoff();
+const authParams = new URLSearchParams(location.search);
+const gptReturn = location.pathname === "/auth/callback";
+const isReturn = gptReturn || authParams.has("code") || authParams.has("error");
+if (isReturn) history.replaceState(null, "", "/");
+const cloudSignIn =
+  isReturn && authParams.has("state")
+    ? api("/cloud/complete", {
+        method: "POST",
+        body: JSON.stringify({
+          code: authParams.get("code") || "",
+          denied: authParams.has("error"),
+          client_id: authParams.get("client_id") || "",
+          state: authParams.get("state"),
+        }),
+      })
+    : null;
+
+function SignInResult() {
+  const [message, setMessage] = useState(
+    cloudSignIn
+      ? gptReturn
+        ? "Connecting to ChatGPT…"
+        : "Connecting to OpenRouter…"
+      : "Sign-in cancelled. Return to the editor to try again.",
+  );
+  useEffect(() => {
+    cloudSignIn
+      ?.then(() =>
+        setMessage("Connected. Close this tab and return to the editor."),
+      )
+      .catch((e) => setMessage(e.message));
+  }, []);
+  return (
+    <main className="login">
+      <section className="login-card">
+        <h1>VMerger</h1>
+        <p role="status" className="muted">
+          {message}
+        </p>
+        <button className="primary" onClick={() => window.close()}>
+          Close window
+        </button>
+      </section>
+    </main>
+  );
+}
+
 const seconds = (us: number) => {
   const n = Math.round(us / 1e6);
   return `${Math.floor(n / 60)}:${String(n % 60).padStart(2, "0")}`;
@@ -69,6 +123,7 @@ const labels: Record<string, string> = {
 const operations: Record<string, string> = {
   analyze_asset: "Analyzing video",
   apply_message: "Developing story",
+  build_project: "Assembling montage",
   render_version: "Rendering video",
   reindex_embeddings: "Updating semantic search",
 };
@@ -81,12 +136,187 @@ const aiRoles: Record<string, string> = {
   embedding: "Semantic search",
 };
 
+type CatalogResult = {
+  style: string;
+  unavailable: string[];
+  tracks: {
+    title: string;
+    artist: string;
+    source: string;
+    url: string;
+    rights: string;
+    license_url: string;
+    seconds: number;
+  }[];
+};
+
+function MusicSearch({
+  onConfirm,
+  genre,
+}: {
+  onConfirm: (note: string) => void;
+  genre: string;
+}) {
+  const [style, setStyle] = useState(genre);
+  const [includeOnline, setIncludeOnline] = useState(() => {
+    try {
+      return localStorage.getItem("vmerger.searchCatalogs") === "yes";
+    } catch {
+      return false;
+    }
+  });
+  const [result, setResult] = useState<CatalogResult>();
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    if (genre) {
+      setStyle(genre);
+      void find(includeOnline, genre);
+    }
+  }, [genre]);
+  async function find(online: boolean, requested = style) {
+    setLoading(true);
+    setError("");
+    setResult(undefined);
+    try {
+      setResult(
+        await api<CatalogResult>("/music/search", {
+          method: "POST",
+          body: JSON.stringify({ style: requested, online }),
+        }),
+      );
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Music search failed");
+    } finally {
+      setLoading(false);
+    }
+  }
+  return (
+    <div className="music-search">
+      <div className="music-form">
+        <label>
+          Music style
+          <input
+            value={style}
+            maxLength={100}
+            disabled={loading}
+            onChange={(e) => {
+              setStyle(e.target.value);
+              setResult(undefined);
+              setError("");
+            }}
+            placeholder="Korean rap, hip hop, trap, jazz…"
+          />
+        </label>
+        <button
+          className="secondary"
+          disabled={!style.trim() || loading}
+          onClick={() => find(false)}
+        >
+          Local picks
+        </button>
+        <button
+          className="primary"
+          disabled={!style.trim() || loading}
+          onClick={() => find(true)}
+        >
+          Search online
+        </button>
+      </div>
+      <label className="auto-check">
+        <input
+          type="checkbox"
+          checked={includeOnline}
+          onChange={(e) => {
+            const next = e.target.checked;
+            setIncludeOnline(next);
+            try {
+              localStorage.setItem(
+                "vmerger.searchCatalogs",
+                next ? "yes" : "no",
+              );
+            } catch {
+              /* Session only */
+            }
+            if (next && style.trim() && !loading) void find(true);
+          }}
+          disabled={loading}
+        />
+        Include online results when I open music search from Auto montage
+      </label>
+      <p>
+        Online search sends only a genre tag to Openverse and ccMixter. Check
+        the original track and license before choosing an audio file.
+      </p>
+      <div aria-live="polite">
+        {loading && "Searching…"}
+        {error}
+        {result && (
+          <p>
+            {result.tracks.length} results for {result.style}
+            {!!result.unavailable.length &&
+              " · Unavailable catalogs · " + result.unavailable.join(", ")}
+          </p>
+        )}
+      </div>
+      {result?.tracks.map((t) => (
+        <div className="catalog-track" key={t.url}>
+          <div>
+            <a href={t.url} target="_blank" rel="noopener noreferrer">
+              {t.artist} — {t.title} ↗
+            </a>
+            <p>
+              {t.source} · {seconds(t.seconds * 1e6)} ·{" "}
+              <a href={t.license_url} target="_blank" rel="noopener noreferrer">
+                {t.rights} ↗
+              </a>
+            </p>
+          </div>
+          <button
+            className="secondary"
+            onClick={() =>
+              onConfirm(
+                [
+                  t.artist + " — " + t.title,
+                  t.url,
+                  t.rights,
+                  t.license_url,
+                ].join(" · "),
+              )
+            }
+          >
+            I checked the rights · Fill note
+          </button>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function App() {
+  const [modelsOpen, setModelsOpen] = useState(showModels);
+  const [route, setRoute] = useState<CloudRoute | null>(null);
+  const changeRoute = (value: CloudRoute | null) => {
+    setRoute(value);
+    rememberChoice(value);
+  };
   const [signedIn, setSignedIn] = useState(false);
   const [checking, setChecking] = useState(true);
   const [token, setToken] = useState("");
   const [config, setConfig] = useState({
+    edit_mode: "local_edit",
+    cloud_enabled: false,
+    cloud_optional: false,
+    max_output_seconds: 900,
+    max_clips: 300,
+    saved_songs: [] as SavedSong[],
+    collection_size: 0,
+    collection_genres: [] as string[],
+    visual_ai: false,
     ai_available: false,
+    qwen_4b: false,
+    qwen_8b: false,
+    audio_ai: false,
     analysis_available: false,
     planning_available: false,
     embedding_available: false,
@@ -101,7 +331,8 @@ function App() {
         fallbacks?: { provider: string; model: string; configured: boolean }[];
       }
     >,
-    max_upload_mb: 500,
+    max_project_assets: 128,
+    max_upload_mb: 1024,
     max_asset_seconds: 600,
   });
   const [projects, setProjects] = useState<Project[]>([]);
@@ -109,17 +340,22 @@ function App() {
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [storyId, setStoryId] = useState<string | null>(null);
   const [versionId, setVersionId] = useState<string | null>(null);
-  const [tab, setTab] = useState<"stories" | "metrics" | "sources">("stories");
+  const [tab, setTab] = useState<"edit" | "stories" | "metrics" | "sources">(
+    "edit",
+  );
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
   const [prompt, setPrompt] = useState("");
   const [title, setTitle] = useState("");
   const [brief, setBrief] = useState("");
   const [creating, setCreating] = useState(false);
+  const [firstVideos, setFirstVideos] = useState<File[]>([]);
+  const projectFiles = useRef<HTMLInputElement>(null);
   const [dark, setDark] = useState(localStorage.getItem("theme") === "dark");
   const uploadInput = useRef<HTMLInputElement>(null);
   const musicInput = useRef<HTMLInputElement>(null);
   const [licenseNote, setLicenseNote] = useState("");
+  const [suggestedGenre, setSuggestedGenre] = useState("");
   const [showMusic, setShowMusic] = useState(false);
 
   const refreshList = async () =>
@@ -140,24 +376,32 @@ function App() {
   };
   useEffect(() => {
     const expired = () => {
+      changeRoute(null);
+      setModelsOpen(false);
       setSignedIn(false);
       setSnapshot(null);
       setProjects([]);
       setSelected(null);
     };
     window.addEventListener("session-expired", expired);
-    api<typeof config>("/config")
+    Promise.resolve(handoff)
+      .then(() => api<typeof config>("/config"))
       .then((c) => {
         setConfig(c);
+        if (c.cloud_enabled) setRoute(restoreChoice());
+        else changeRoute(null);
         setSignedIn(true);
       })
-      .catch(() => {})
+      .catch((e) => {
+        if (handoff || !(e instanceof ApiError) || e.status !== 401)
+          setError(e.message);
+      })
       .finally(() => setChecking(false));
     return () => window.removeEventListener("session-expired", expired);
   }, []);
   useEffect(() => {
-    if (signedIn) refreshList().catch((e) => setError(e.message));
-  }, [signedIn]);
+    if (signedIn && !selected) refreshList().catch((e) => setError(e.message));
+  }, [signedIn, selected]);
   useEffect(() => {
     if (!selected) return;
     let active = true;
@@ -181,29 +425,58 @@ function App() {
     localStorage.setItem("theme", dark ? "dark" : "light");
   }, [dark]);
   const openProject = (id: string) => {
+    setLicenseNote("");
+    setSuggestedGenre("");
+    setShowMusic(false);
     setSelected(id);
     setSnapshot(null);
     setStoryId(null);
     setVersionId(null);
-    setTab("stories");
+    setTab("edit");
     setError("");
   };
-  const upload = async (files: FileList | File[], music = false) => {
-    if (!selected) return;
-    await execute("Uploading and checking files…", async () => {
-      for (const file of Array.from(files)) {
-        if (file.size > config.max_upload_mb * 1024 * 1024)
-          throw new Error(`${file.name}: max ${config.max_upload_mb} MB`);
+  const importFiles = async (project: string, files: File[], music = false) => {
+    const skipped: string[] = [];
+    let completed = 0;
+    for (const [index, file] of files.entries()) {
+      setBusy(`Importing ${index + 1} of ${files.length} · ${file.name}`);
+      if (file.size > config.max_upload_mb * 1024 * 1024) {
+        skipped.push(
+          `${file.name} is ${Math.ceil(file.size / 1024 / 1024)} MiB. Maximum is ${config.max_upload_mb} MiB per file.`,
+        );
+        continue;
+      }
+      try {
         await api(
-          `/projects/${selected}/assets?name=${encodeURIComponent(file.name)}&license_note=${encodeURIComponent(music ? licenseNote : "")}`,
+          `/projects/${project}/assets?name=${encodeURIComponent(file.name)}&license_note=${encodeURIComponent(music ? licenseNote : "")}`,
           {
             method: "POST",
             headers: { "Content-Type": "application/octet-stream" },
             body: file,
           },
         );
+        completed++;
+      } catch (e) {
+        if (e instanceof ApiError && [413, 422].includes(e.status)) {
+          skipped.push(`${file.name} · ${e.message}`);
+          continue;
+        }
+        throw new Error(
+          `${completed} of ${files.length} imported. Stopped at ${file.name}. ${(e as Error).message} ${skipped.join(" ")}`,
+        );
       }
+    }
+    if (skipped.length)
+      throw new Error(
+        `${completed} of ${files.length} imported. Skipped ${skipped.length}. ${skipped.slice(0, 4).join(" ")}${skipped.length > 4 ? " …" : ""}`,
+      );
+  };
+  const upload = async (files: FileList | File[], music = false) => {
+    if (!selected) return;
+    await execute("Uploading and checking files…", async () => {
+      await importFiles(selected, Array.from(files), music);
       await refresh();
+      setLicenseNote("");
       setShowMusic(false);
     });
   };
@@ -212,13 +485,72 @@ function App() {
     snapshot?.edit_versions.filter((v) => v.story_id === storyId) || [];
   const playingVersion = versionId || story?.current_version_id;
   const render = snapshot?.renders.find(
-    (r) => r.version_id === playingVersion && r.status === "ready",
+    (r) =>
+      r.version_id === playingVersion &&
+      r.status === "ready" &&
+      r.purpose !== "preview",
   );
+  const device = config.edit_mode === "on_device";
+  const cloudDrafts = config.edit_mode === "cloud_drafts";
+  const canChoose = config.cloud_optional || config.cloud_enabled;
+  const openModels = () => setModelsOpen(true);
+  const local = config.edit_mode === "local_edit" || cloudDrafts;
+  const modeName = cloudDrafts
+    ? "Cloud drafts"
+    : device
+      ? "Whisper + Qwen"
+      : local
+        ? "Local edit"
+        : config.edit_mode === "local_ai"
+          ? "Local AI"
+          : "Cloud AI";
   const activeJobs =
-    snapshot?.jobs.filter((j) => ["running", "queued"].includes(j.status)) ||
-    [];
+    snapshot?.jobs.filter(
+      (j) =>
+        ["running", "queued"].includes(j.status) &&
+        (device || !j.input.on_device) &&
+        ((!local && !device) ||
+          j.kind === "render_version" ||
+          j.input.local_montage),
+    ) || [];
   const messages =
     snapshot?.messages.filter((m) => m.story_id === storyId) || [];
+  const lastJob = snapshot?.jobs.at(-1);
+  const interrupted =
+    device &&
+    lastJob?.status === "failed" &&
+    lastJob.kind === "build_project" &&
+    lastJob.input.on_device
+      ? snapshot?.messages.find(
+          (m) =>
+            m.id === lastJob.input.message_id &&
+            m.role === "user" &&
+            m.payload?.on_device,
+        )
+      : undefined;
+  const repeat = interrupted?.payload?.montage;
+  const retryMontage = () =>
+    execute("Restarting local montage…", async () => {
+      if (!repeat || !interrupted || !selected) return;
+      await api(`/projects/${selected}/messages`, {
+        method: "POST",
+        body: JSON.stringify({
+          request_id: crypto.randomUUID(),
+          text: interrupted.text,
+          story_id: interrupted.story_id,
+          context_version_id: interrupted.context_version_id ?? null,
+          on_device: true,
+          montage: repeat,
+        }),
+      });
+      await refresh();
+    });
+  const sample = () =>
+    execute("Generating four sample clips on this computer…", async () => {
+      const project = await api<Project>("/sample", { method: "POST" });
+      await refreshList();
+      openProject(project.id);
+    });
   const send = (text: string) =>
     execute("Sending…", async () => {
       await api(`/projects/${selected}/messages`, {
@@ -264,34 +596,35 @@ function App() {
             </span>{" "}
             VMerger
           </div>
-          <p className="eyebrow">YOUR FOOTAGE. YOUR STORIES.</p>
-          <h1>
-            Every journey
-            <br />
-            has a story.
-          </h1>
+          <h1>Open your workspace</h1>
           <p className="muted">
-            Sign in to your workspace to bring it together.
+            On this computer, choose <strong>Open editor</strong> in the VMerger
+            launcher. It signs you in automatically.
           </p>
-          <label>
-            Workspace key
-            <input
-              autoComplete="current-password"
-              type="password"
-              value={token}
-              onChange={(e) => setToken(e.target.value)}
-              required
-            />
-          </label>
-          <button className="primary" disabled={!!busy}>
-            Open workspace <ChevronRight size={18} />
-          </button>
+          <details className="manual-login">
+            <summary>Sign in manually</summary>
+            <label>
+              Workspace key
+              <input
+                autoComplete="current-password"
+                type="password"
+                value={token}
+                onChange={(e) => setToken(e.target.value)}
+              />
+            </label>
+            <button className="primary" disabled={!!busy || !token}>
+              Open workspace <ChevronRight size={18} />
+            </button>
+            <small>
+              On Windows, find the key under Service details. For a server, use
+              the key from the administrator.
+            </small>
+          </details>
           {error && (
             <p role="alert" className="error">
               {error}
             </p>
           )}
-          <small>For local setup, use APP_TOKEN from your .env file.</small>
         </form>
       </main>
     );
@@ -309,7 +642,7 @@ function App() {
           <span className="brand-icon">
             <Film size={21} />
           </span>
-          VMerger<span className="beta">ALPHA</span>
+          VMerger<span className="beta">5.5</span>
         </button>
         <p className="sidebar-label">WORKSPACE</p>
         <button
@@ -347,7 +680,8 @@ function App() {
           <div className="storage-note">
             <span className="online-dot" />
             <div>
-              Private storage<small>Media on your server</small>
+              Private storage
+              <small>{modeName}</small>
             </div>
           </div>
           <div className="row">
@@ -366,6 +700,8 @@ function App() {
               onClick={() =>
                 execute("Signing out…", async () => {
                   await api("/session", { method: "DELETE" });
+                  changeRoute(null);
+                  setModelsOpen(false);
                   setSignedIn(false);
                   setSnapshot(null);
                 })
@@ -386,10 +722,31 @@ function App() {
               </>
             )}
           </span>
-          <span className="private-label">
-            <span className="online-dot" /> Private media
-          </span>
+          {canChoose ? (
+            <button
+              className="models-trigger"
+              onClick={openModels}
+              aria-label="AI models"
+            >
+              <Bot size={17} />
+              <span>{route ? describe(route) : "AI models"}</span>
+              <ChevronRight size={14} />
+            </button>
+          ) : (
+            <span className="private-label">
+              <span className="online-dot" /> {modeName}
+            </span>
+          )}
         </header>
+        {modelsOpen && canChoose && (
+          <ModelHub
+            mode={modeName}
+            optional={config.cloud_optional}
+            route={route}
+            onChange={changeRoute}
+            onClose={() => setModelsOpen(false)}
+          />
+        )}
         {error && (
           <div role="alert" className="error-banner">
             {error}
@@ -412,63 +769,118 @@ function App() {
           <section className="overview">
             <div className="page-heading">
               <div>
-                <p className="eyebrow">LESS EDITING. MORE MEMORIES.</p>
                 <h1>Your stories</h1>
                 <p className="muted">
-                  Upload your footage. Tell us what matters to you.
+                  {projects.length
+                    ? "Pick up where you left off or start a new project."
+                    : "Create your first project with videos from this device."}
                 </p>
               </div>
-              <button className="primary" onClick={() => setCreating(true)}>
-                <Plus size={18} /> New project
-              </button>
+              <div className="row">
+                {local && (
+                  <button
+                    className="secondary"
+                    disabled={!!busy}
+                    onClick={sample}
+                  >
+                    <Film size={16} />
+                    Try sample
+                  </button>
+                )}
+                <button className="primary" onClick={() => setCreating(true)}>
+                  <Plus size={18} /> New project
+                </button>
+              </div>
             </div>
-            <div className="intro-card">
-              <div className="intro-symbol">
-                <Sparkles size={34} />
-              </div>
-              <div>
-                <h2>Turn individual moments into a story</h2>
-                <p>
-                  The system finds the events, plans the story and edits your
-                  film.
-                  <br />
-                  To make a change, just ask in chat.
-                </p>
-                <div className="steps">
-                  <span>
-                    01 <b>Add footage</b>
-                  </span>
-                  <i />
-                  <span>
-                    02 <b>Describe your idea</b>
-                  </span>
-                  <i />
-                  <span>
-                    03 <b>Watch your story</b>
-                  </span>
+            <div className={canChoose ? "start-grid" : "start-grid single"}>
+              {projects.length > 0 ? (
+                <RecentProject project={projects[0]} open={openProject} />
+              ) : (
+                <div className="intro-card">
+                  <div className="intro-symbol">
+                    <Sparkles size={34} />
+                  </div>
+                  <div>
+                    <h2>
+                      {cloudDrafts
+                        ? "Plan your first cut"
+                        : local
+                          ? "Explore the sample edit"
+                          : "Turn individual moments into a story"}
+                    </h2>
+                    <p>
+                      {cloudDrafts
+                        ? "Review a proposed cut before you save it. Each cloud request needs your confirmation."
+                        : device
+                          ? "Whisper transcribes Russian speech. Qwen reviews the frames and dialogue on this PC."
+                          : local
+                            ? "Scripted sample · no AI"
+                            : "Analyze your videos and describe the edit in chat."}
+                    </p>
+                    {!cloudDrafts && (
+                      <div className="steps">
+                        <span>
+                          01 <b>{local ? "Create cut" : "Add footage"}</b>
+                        </span>
+                        <i />
+                        <span>
+                          02{" "}
+                          <b>
+                            {device
+                              ? "Open Auto montage"
+                              : local
+                                ? "Lock the opening"
+                                : "Describe your idea"}
+                          </b>
+                        </span>
+                        <i />
+                        <span>
+                          03{" "}
+                          <b>
+                            {local
+                              ? "Replace blue with yellow"
+                              : "Watch your story"}
+                          </b>
+                        </span>
+                      </div>
+                    )}
+                  </div>
                 </div>
-              </div>
+              )}
+              {canChoose && (
+                <ModelCard route={route} open={openModels} mode={modeName} />
+              )}
             </div>
             <div className="section-heading">
               <h2>
-                All projects <span className="count">{projects.length}</span>
+                {projects.length > 1 ? "Other projects" : "Projects"}{" "}
+                {projects.length > 1 && (
+                  <span className="count">{projects.length - 1}</span>
+                )}
               </h2>
               <span className="muted">Recently updated</span>
             </div>
             <div className="project-grid">
-              {projects.map((p, i) => (
+              {projects.slice(1).map((p, i) => (
                 <button
                   className="project-card"
                   key={p.id}
                   onClick={() => openProject(p.id)}
                 >
                   <div className={`card-cover cover-${i % 3}`}>
-                    <Film size={36} />
-                    <span>Personal project</span>
+                    <ProjectCover project={p} enabled={i < 6} />
+                    <span>
+                      {p.video_count
+                        ? `${p.video_count} videos · ${durationLabel((p.footage_us ?? 0) / 1e6)}`
+                        : "Empty project"}
+                    </span>
                   </div>
                   <div className="card-body">
                     <h3>{p.title}</h3>
-                    <p>{p.brief || "Your next story"}</p>
+                    <p>
+                      {p.brief ||
+                        (p.export_us ? "Export available" : "No exports yet")}
+                    </p>
                     <footer>
                       {new Date(p.created_at).toLocaleDateString("en-US")}
                       <ChevronRight size={17} />
@@ -520,14 +932,20 @@ function App() {
               type="file"
               hidden
               multiple
-              accept="video/*"
+              accept="video/*,.mts,.m2ts,.mov"
               ref={uploadInput}
               onChange={(e) => {
                 if (e.target.files) upload(e.target.files);
                 e.target.value = "";
               }}
             />
-            {!config.ai_available && (
+            {device && !config.ai_available && (
+              <div className="notice" role="alert">
+                Stop VMerger and run Install local AI.cmd to restore Whisper and
+                Qwen.
+              </div>
+            )}
+            {!local && !device && !config.ai_available && (
               <div className="notice">
                 <Sparkles size={18} />
                 <div>
@@ -539,13 +957,20 @@ function App() {
                         : "AI is not connected yet"}
                   </b>
                   <span>
-                    Uploads and storage are available. Analysis and rendering
-                    depend on the configured roles shown in the Quality tab.
+                    Local montage and manual cuts are available. Configure
+                    providers to use chat and analysis.
                   </span>
                 </div>
               </div>
             )}
             <div className="tabs">
+              <button
+                className={tab === "edit" ? "chosen" : ""}
+                onClick={() => setTab("edit")}
+              >
+                <Film size={16} />
+                Timeline
+              </button>
               <button
                 className={tab === "stories" ? "chosen" : ""}
                 onClick={() => setTab("stories")}
@@ -573,9 +998,11 @@ function App() {
                 {activeJobs.map((j) => (
                   <div key={j.id}>
                     <LoaderCircle className="spin" size={15} />
-                    <span>
-                      {operations[j.kind] || j.kind} · {labels[j.status]}
-                    </span>
+                    <JobProgress
+                      key={j.id + j.attempt + j.status}
+                      job={j}
+                      title={operations[j.kind] || j.kind}
+                    />
                     <button
                       onClick={() =>
                         execute("Cancelling…", async () => {
@@ -593,7 +1020,105 @@ function App() {
                 ))}
               </div>
             )}
-            {tab === "metrics" ? (
+            {snapshot.jobs.at(-1)?.status === "failed" && (
+              <div role="alert" className="error retry-montage">
+                <span>
+                  {snapshot.jobs.at(-1)?.error?.type === "S3UploadFailedError"
+                    ? "The last edit could not save media to storage. Your imported videos are still here."
+                    : snapshot.jobs.at(-1)?.error?.message}{" "}
+                  {snapshot.renders.length > 0 &&
+                    "Previous exports are still available."}
+                </span>
+                {repeat && (
+                  <button
+                    className="secondary"
+                    disabled={!!busy || !!activeJobs.length}
+                    onClick={retryMontage}
+                  >
+                    Retry montage · {repeat.style} ·{" "}
+                    {durationLabel(repeat.target_seconds)} ·{" "}
+                    {repeat.model?.toUpperCase()}
+                  </button>
+                )}
+              </div>
+            )}
+            <div hidden={tab !== "edit"}>
+              <Timeline
+                key={snapshot.id}
+                data={snapshot}
+                active={tab === "edit"}
+                busy={!!busy || !!activeJobs.length}
+                limit={config.max_output_seconds}
+                maxClips={config.max_clips}
+                ai={config.planning_available}
+                device={device && config.ai_available}
+                cloudDrafts={cloudDrafts || config.edit_mode === "cloud_ai"}
+                route={route}
+                openModels={() => {
+                  setTab("edit");
+                  openModels();
+                }}
+                largeModel={config.qwen_4b}
+                xlModel={config.qwen_8b}
+                audioAI={config.audio_ai}
+                shelf={{
+                  librarySize: config.collection_size,
+                  genres: config.collection_genres,
+                  visualAI: config.visual_ai,
+                  songs: config.saved_songs ?? [],
+                  importSongs: async () => {
+                    const ids: string[] = [];
+                    await execute("Importing saved music…", async () => {
+                      try {
+                        for (const song of config.saved_songs) {
+                          const audio = await api<Asset>(
+                            `/projects/${snapshot.id}/saved-music`,
+                            {
+                              method: "POST",
+                              body: JSON.stringify({
+                                sha256: song.sha256,
+                                rights_confirmed: true,
+                              }),
+                            },
+                          );
+                          ids.push(audio.id);
+                        }
+                      } finally {
+                        await refresh();
+                      }
+                    });
+                    return ids.length === config.saved_songs.length ? ids : [];
+                  },
+                }}
+                automate={(body) =>
+                  execute("Preparing montage…", async () => {
+                    await api(`/projects/${snapshot.id}/messages`, {
+                      method: "POST",
+                      body: JSON.stringify(body),
+                    });
+                    await refresh();
+                  })
+                }
+                pick={() => uploadInput.current?.click()}
+                drop={upload}
+                submit={async (body) => {
+                  await execute("Preparing cut…", async () => {
+                    await api(`/projects/${snapshot.id}/cuts`, {
+                      method: "POST",
+                      body: JSON.stringify(body),
+                    });
+                    await refresh();
+                  });
+                }}
+                music={(genre) => {
+                  setSuggestedGenre(genre || "");
+                  setShowMusic(true);
+                  setLicenseNote("");
+                  setTab("sources");
+                }}
+              />
+            </div>
+            {tab === "edit" ? null : tab === "metrics" ? (
               <>
                 <div className="sources">
                   <h2>AI team</h2>
@@ -671,17 +1196,33 @@ function App() {
                     </button>
                     <button
                       className="secondary"
-                      onClick={() => setShowMusic(!showMusic)}
+                      onClick={() => {
+                        setShowMusic(!showMusic);
+                        setLicenseNote("");
+                      }}
                     >
                       Add music
                     </button>
                   </div>
                 </div>
+                {device && (
+                  <p className="muted">
+                    Use Auto montage in Timeline. Whisper and Qwen run
+                    automatically during editing.
+                  </p>
+                )}
                 {config.analysis_mode === "sampled_frames" && (
                   <p className="muted">
                     Analysis uses sampled frames without speech recognition.
                     Brief events may be missed.
                   </p>
+                )}
+                {showMusic && (
+                  <MusicSearch
+                    key={selected}
+                    genre={suggestedGenre}
+                    onConfirm={setLicenseNote}
+                  />
                 )}
                 {showMusic && (
                   <div className="music-form">
@@ -726,7 +1267,9 @@ function App() {
                         </small>
                       </div>
                       <span className={`badge ${a.status}`}>
-                        {labels[a.status]}
+                        {(local || device) && a.status === "imported"
+                          ? "Available"
+                          : labels[a.status]}
                       </span>
                     </div>
                   ))
@@ -839,7 +1382,7 @@ function App() {
                       />
                       <p className="muted">
                         {snapshot.assets.length
-                          ? `${snapshot.assets.length} sources uploaded. Describe your idea in chat.`
+                          ? `${snapshot.assets.length} sources uploaded. ${device ? "Open Auto montage in Timeline." : local ? "Use Timeline to create a cut." : "Describe your idea in chat."}`
                           : `Up to ${config.max_upload_mb} MB and ${config.max_asset_seconds / 60} minutes per video`}
                       </p>
                     </div>
@@ -857,7 +1400,11 @@ function App() {
                       <small>
                         {config.planning_available
                           ? "Story · music · editing"
-                          : "Waiting for AI connection"}
+                          : device
+                            ? "Whisper + Qwen in Auto montage"
+                            : local
+                              ? "Chat is off in Local edit"
+                              : "Waiting for AI connection"}
                       </small>
                     </div>
                     <MessageCircle size={17} />
@@ -870,6 +1417,29 @@ function App() {
                           <p>{m.text}</p>
                         </div>
                       ))
+                    ) : device ? (
+                      <div className="chat-welcome">
+                        <Sparkles size={28} />
+                        <h3>Choose moments on this PC</h3>
+                        <p>
+                          Use Director’s notes in Auto montage to describe the
+                          conversations or reactions you want to keep.
+                        </p>
+                        <button
+                          onClick={() => {
+                            const panel =
+                              document.querySelector<HTMLDetailsElement>(
+                                ".auto-cut",
+                              );
+                            if (panel) {
+                              panel.open = true;
+                              panel.scrollIntoView({ block: "start" });
+                            }
+                          }}
+                        >
+                          Open Auto montage <ArrowUp size={14} />
+                        </button>
+                      </div>
                     ) : (
                       <div className="chat-welcome">
                         <Sparkles size={28} />
@@ -899,41 +1469,43 @@ function App() {
                       </div>
                     )}
                   </div>
-                  <form
-                    className="composer"
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      if (prompt.trim()) send(prompt);
-                    }}
-                  >
-                    <textarea
-                      aria-label="Video request"
-                      value={prompt}
-                      onChange={(e) => setPrompt(e.target.value)}
-                      placeholder="Describe an idea or ask for a change…"
-                      disabled={!config.planning_available}
-                      maxLength={4000}
-                    />
-                    <footer>
-                      <small>
-                        {activeJobs.length
-                          ? "Working on your previous request"
-                          : "Edit through conversation"}
-                      </small>
-                      <button
-                        aria-label="Send"
-                        className="send"
-                        disabled={
-                          !config.planning_available ||
-                          !prompt.trim() ||
-                          !!busy ||
-                          !!activeJobs.length
-                        }
-                      >
-                        <ArrowUp size={18} />
-                      </button>
-                    </footer>
-                  </form>
+                  {!device && (
+                    <form
+                      className="composer"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        if (prompt.trim()) send(prompt);
+                      }}
+                    >
+                      <textarea
+                        aria-label="Video request"
+                        value={prompt}
+                        onChange={(e) => setPrompt(e.target.value)}
+                        placeholder="Describe an idea or ask for a change…"
+                        disabled={!config.planning_available}
+                        maxLength={4000}
+                      />
+                      <footer>
+                        <small>
+                          {activeJobs.length
+                            ? "Working on your previous request"
+                            : "Edit through conversation"}
+                        </small>
+                        <button
+                          aria-label="Send"
+                          className="send"
+                          disabled={
+                            !config.planning_available ||
+                            !prompt.trim() ||
+                            !!busy ||
+                            !!activeJobs.length
+                          }
+                        >
+                          <ArrowUp size={18} />
+                        </button>
+                      </footer>
+                    </form>
+                  )}
                 </aside>
               </div>
             )}
@@ -956,6 +1528,10 @@ function App() {
                 setTitle("");
                 setBrief("");
                 openProject(p.id);
+                setFirstVideos([]);
+                if (firstVideos.length) {
+                  await importFiles(p.id, firstVideos);
+                }
               });
             }}
           >
@@ -965,7 +1541,11 @@ function App() {
                 type="button"
                 className="icon-button"
                 aria-label="Close"
-                onClick={() => setCreating(false)}
+                disabled={!!busy}
+                onClick={() => {
+                  setFirstVideos([]);
+                  setCreating(false);
+                }}
               >
                 <X size={20} />
               </button>
@@ -985,11 +1565,63 @@ function App() {
               What is your footage about?
               <textarea
                 maxLength={4000}
-                placeholder="Optional. You can tell us later in chat."
+                placeholder={
+                  device
+                    ? "Optional. Set the pace and mood in Auto montage."
+                    : local
+                      ? "Optional notes about this project."
+                      : "Optional. You can tell us later in chat."
+                }
                 value={brief}
                 onChange={(e) => setBrief(e.target.value)}
               />
             </label>
+            {(device || local) && (
+              <div>
+                <input
+                  ref={projectFiles}
+                  type="file"
+                  multiple
+                  hidden
+                  accept="video/*,.mts,.m2ts,.mkv"
+                  aria-label="Project videos"
+                  onChange={(event) => {
+                    setFirstVideos(Array.from(event.target.files ?? []));
+                    event.target.value = "";
+                  }}
+                />
+                <div className="row">
+                  <button
+                    className="secondary"
+                    type="button"
+                    disabled={!!busy}
+                    onClick={() => projectFiles.current?.click()}
+                  >
+                    <Upload size={16} />{" "}
+                    {firstVideos.length
+                      ? `${firstVideos.length} selected`
+                      : "Choose videos"}
+                  </button>
+                  {firstVideos.length > 0 ? (
+                    <button
+                      type="button"
+                      disabled={!!busy}
+                      onClick={() => setFirstVideos([])}
+                    >
+                      Clear
+                    </button>
+                  ) : (
+                    <small>Optional · import from this PC</small>
+                  )}
+                </div>
+              </div>
+            )}
+            <small className="file-limits">
+              Up to {config.max_project_assets} files per project ·{" "}
+              {config.max_upload_mb} MiB and{" "}
+              {durationLabel(config.max_asset_seconds)} per file ·{" "}
+              {durationLabel(config.max_output_seconds)} per export
+            </small>
             <button className="primary" disabled={!title.trim() || !!busy}>
               Create project <ChevronRight size={18} />
             </button>
@@ -997,6 +1629,71 @@ function App() {
         </div>
       )}
     </div>
+  );
+}
+
+function ProjectCover({
+  project,
+  enabled,
+}: {
+  project: Project;
+  enabled: boolean;
+}) {
+  const [unavailable, setUnavailable] = useState(false);
+  const [missingImage, setMissingImage] = useState(false);
+  if (!enabled) return <Film size={36} />;
+  if (!project.cover_id || unavailable) {
+    if (!project.camera_id || missingImage) return <Film size={36} />;
+    return (
+      <img
+        alt=""
+        loading="lazy"
+        src={`/api/projects/${project.id}/poster/${project.camera_id}`}
+        onError={() => setMissingImage(true)}
+      />
+    );
+  }
+  return (
+    <video
+      aria-hidden="true"
+      muted
+      playsInline
+      preload="metadata"
+      onError={() => setUnavailable(true)}
+      src={`/api/projects/${project.id}/objects/${project.cover_id}#t=0.25`}
+    />
+  );
+}
+
+function RecentProject({
+  project,
+  open,
+}: {
+  project: Project;
+  open: (id: string) => void;
+}) {
+  return (
+    <section className="recent-project" key={project.id}>
+      <div className="recent-image">
+        <ProjectCover project={project} enabled />
+      </div>
+      <div className="recent-info">
+        <p className="eyebrow">
+          {project.last_job_status === "failed"
+            ? "RESUME PROJECT"
+            : "RECENT PROJECT"}
+        </p>
+        <h2>{project.title}</h2>
+        <p>
+          {project.video_count
+            ? `${project.video_count} videos · ${durationLabel((project.footage_us ?? 0) / 1e6)} of footage`
+            : "Ready for your first clip"}
+        </p>
+        <button className="primary" onClick={() => open(project.id)}>
+          Continue editing <ChevronRight size={16} />
+        </button>
+      </div>
+    </section>
   );
 }
 
@@ -1187,7 +1884,5 @@ function Metric({
 }
 
 createRoot(document.getElementById("root")!).render(
-  <React.StrictMode>
-    <App />
-  </React.StrictMode>,
+  <React.StrictMode>{isReturn ? <SignInResult /> : <App />}</React.StrictMode>,
 );

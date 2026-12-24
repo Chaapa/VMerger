@@ -18,6 +18,18 @@ pnpm --dir web run test
 
 `configure.py` creates the local settings required by the tests; it preserves an existing `.env`. By default, pytest skips tests marked `integration`. The remaining tests cover plan constraints, normalized vectors, provider configuration, structured responses and failure/fallback handling.
 
+## Camera footage
+
+With FFmpeg and ffprobe configured, `tests/test_camera_media.py` generates interlaced MTS and MOV files. It checks the video frame count, the start of each stream, and removal of MOV timecode and comments from previews and cuts. These checks use the local renderer without a database or AI provider.
+
+To repeat the two-cut check with your own footage, set `VMERGER_CAMERA_FIXTURE` to an absolute path to a local recording at least four seconds long and within the configured media limits. Run `python -m pytest -q tests/test_camera_media.py`. The real-footage case is skipped when the variable is unset. Pytest can retain temporary MP4s, so use a private temporary directory and keep it outside version control.
+
+## Automatic montage
+
+The [editing recipe](montage.md) describes the three presets. Run `python -m pytest tests/test_montage.py` for the offline selection rules and add `--integration` with the services below to exercise the media and publication paths. The synthetic long project uses 84 sources. Tests check source order, unique ranges, style pacing, whole spoken exchanges, the last shot, short remainders, rights, beat timing and crossfades. The integration cases check both exports, metadata privacy, cached measurements and a revision that leaves the previous version intact. The director, music, editor and reviewer fixture in `tests/test_integration.py` uses scripted answers.
+
+The browser scenario in `web/e2e/cuts.spec.ts` selects three styles, makes a nine-second movie, checks downloads and creates V2. By default it uses location audio. Set `TEST_MUSIC_SHELF=1` only with a prepared local test library containing Sunshine to exercise the saved playlist path.
+
 ## Service integration
 
 Start PostgreSQL, S3 and the application with [Docker](../README.md#run-locally) or the [native Windows setup](local-setup.md). For a host-side test runner, the disposable Compose override exposes PostgreSQL and S3 on loopback:
@@ -51,7 +63,13 @@ pnpm --dir web exec playwright install chromium
 pnpm --dir web exec playwright test
 ```
 
-The test creates an empty project named **Local validation**, checks sign-in and workspace controls, and captures desktop/mobile layouts and themes. Screenshots are written to `docs/images/`. It does not demonstrate a live AI-generated film.
+The suite uses an isolated server, worker and workspace. The smoke case checks authentication, metrics, themes and mobile layout. The two editing cases exercise the sample and three generated sources with mixed orientations, including silence. Both play and download V1 and V2. Set PLAYWRIGHT_CHANNEL=chrome on Windows and use one worker to avoid file contention. The upload case needs FFmpeg on PATH or in FFMPEG_BIN. Set RECORD_SAMPLE=1 to retain the sample screen capture locally. Avoid recordings on personal projects.
+
+## Windows archive
+
+Run the [native packaging and verification commands](local-setup.md). The ZIP check uses its own fresh database, bucket, credentials and data directory. It exercises restart, forced worker loss, cancellation and port ownership. The Python suite checks reused PID metadata, low disk space, interrupted downloads, scoped edits, stale parents and permission checks. The ZIP test result is a machine-local report, separate from the Python coverage data.
+
+The sample regression decodes both MP4s. It checks 1280 × 720 H.264 at 30 fps and AAC, an eight-second duration within 0.25 s, RGB values within 10 levels at clip midpoints and zero-crossing frequency within 6 Hz, including a silent interval. For the first five seconds, the maximum difference between spatially averaged RGB channels per frame is 5. The root mean square difference of 8 kHz mono signed 16-bit audio must be below 40. These tolerances apply to the generated colour bars and tones only.
 
 ## CI and coverage
 

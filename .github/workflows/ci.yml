@@ -20,6 +20,8 @@ jobs:
       - run: pnpm --dir web run build && pnpm --dir web run test
       - run: python scripts/configure.py
       - run: docker compose -f compose.yaml -f deploy/compose.ci.yaml config --quiet
+      - run: docker compose -f compose.yaml -f deploy/compose.drafts.yaml config --quiet
+      - run: sh -n start-vmerger.sh && sh -n "Start VMerger.command"
       - run: docker compose -f compose.yaml -f deploy/compose.ci.yaml up --build -d api worker
       - name: Wait for service readiness
         run: |
@@ -37,8 +39,11 @@ jobs:
             python -m pytest --integration --cov=vmerger --cov-report=xml \
             --cov-report=json:.local/coverage.json --cov-fail-under=85
       - run: python scripts/check_coverage.py
-      - run: pnpm --dir web exec playwright install --with-deps chromium
-      - run: pnpm --dir web exec playwright test
+      - run: pnpm --dir web exec playwright install --with-deps chrome
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: pnpm --dir web exec playwright test --workers 1
+        env:
+          PLAYWRIGHT_CHANNEL: chrome
       - name: Verify monitoring configuration
         run: |
           docker compose --profile monitoring up -d prometheus grafana

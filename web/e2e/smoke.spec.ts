@@ -18,6 +18,8 @@ test("real workspace, empty metrics, dark theme and mobile layout", async ({
   page.on("pageerror", (error) => errors.push(error.message));
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/");
+  await expect(page.getByLabel("Workspace key")).toBeHidden();
+  await page.getByText("Sign in manually",{exact:true}).click();
   await page.getByLabel("Workspace key").fill(token);
   await page.getByRole("button", { name: "Open workspace" }).click();
   await expect(
@@ -49,7 +51,7 @@ test("real workspace, empty metrics, dark theme and mobile layout", async ({
   await expect(
     page.getByRole("heading", { name: "Local validation", level: 1 }),
   ).toBeVisible();
-  await expect(page.getByLabel("Video request")).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Create cut" })).toBeDisabled();
   await page.screenshot({
     path: resolve(root, "docs/images/project.png"),
     fullPage: true,
@@ -89,6 +91,6 @@ test("real workspace, empty metrics, dark theme and mobile layout", async ({
     .getByRole("button", { name: "Stories", exact: false })
     .first()
     .click();
-  await expect(page.getByLabel("Video request")).toBeVisible();
+  await expect(page.getByLabel("Video request")).toBeDisabled();
   expect(errors).toEqual([]);
 });

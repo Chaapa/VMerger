@@ -1,5 +1,7 @@
 # Architecture
 
+The Timeline sends a StoryPlan to POST /api/projects/{project_id}/cuts with a request ID, optional parent and protected duration. The API checks the owner, project-scoped source metadata and object sizes, then locks the project and records the command. Manual, sample and AI proposals share edits.commit_plan. It validates time and music, compares the locked prefix, verifies the current story parent and inserts an immutable edit version plus a render job in one transaction. The worker revalidates the plan and verifies the parent again at publication. Existing constraints and message payload columns retain provenance, request results and protection without a schema migration.
+
 VMerger is a single-owner application with a FastAPI service and separate worker processes. PostgreSQL stores project state, jobs and edit history. S3 stores media; workers use temporary local files during processing.
 
 ```mermaid
@@ -33,6 +35,8 @@ flowchart TB
 |---|---|
 | [`api.py`](../vmerger/api.py) | Sessions, project ownership, uploads, chat, search and byte-range playback |
 | [`pipeline.py`](../vmerger/pipeline.py) | Analysis, planning, rendering and embedding reindex jobs |
+| [`signals.py`](../vmerger/signals.py), [`montage.py`](../vmerger/montage.py) | Local picture and sound measurements, scene selection, style budgets, chapters and timing |
+| [`soundtracks.py`](../vmerger/soundtracks.py), [`film.py`](../vmerger/film.py) | Local audio shelf, licensed playlists, audio mixing, master and phone exports |
 | [`contracts.py`](../vmerger/contracts.py) | Structured outputs, source bounds, music authorization and embedding normalization |
 | [`jobs.py`](../vmerger/jobs.py) | Job claims, leases, cancellation and publication checks |
 | [`providers.py`](../vmerger/providers.py), [`ai_config.py`](../vmerger/ai_config.py) | Provider adapters, model routes and call audit |
@@ -41,6 +45,12 @@ flowchart TB
 | [`web/src/`](../web/src) | Stories, chat, sources, versions and measurement views |
 
 ## From footage to a film
+
+The [automatic montage workflow](montage.md) sends a style, target duration, playlist policy, export settings and optional brief to the existing messages endpoint. The server snapshots source IDs in import order and preserves the parent version. A local request queues a `build_project` job explicitly marked `local_montage` on the render queue. It estimates movement and sound levels on this machine and creates no provider. Other planning jobs stay disabled in Local edit.
+
+With AI analysis enabled, the director and editor rank a compact catalog of observed scene IDs. The music role can choose from confirmed project audio when the playlist is automatic. A deterministic compiler checks source bounds, preserves complete transcript ranges, resolves timing in frames and assigns chapters. The reviewer receives the actual chosen cuts and their evidence. Automatic rebuilds start from the project sources. Manual timeline revisions retain the resolved playlist and export profile.
+
+For montage exports the worker encodes each video segment and writes its location audio as exact-length stereo PCM. It mixes the score before the final AAC encode. A requested mobile copy uses the same verified master and a separate preview object. Both uploads must verify before one fenced transaction publishes the version. Automatic copies of public credits come from a locally configured playlist. Private rights notes and original camera tags stay out of the media.
 
 Uploads pass through the API, which checks size and media metadata. Bytes are stored in S3, read back and hashed with SHA-256 before the object becomes available. Duplicate sources are reused within a project. Playback passes through an authenticated API route supporting byte ranges.
 

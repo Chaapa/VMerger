@@ -1,0 +1,172 @@
+import io
+import socket
+import tarfile
+import zipfile
+from pathlib import Path
+from types import SimpleNamespace
+
+import psutil
+import pytest
+
+from scripts import bootstrap_windows, configure, native
+
+
+def test_source_toolchain_is_local_and_reusable(tmp_path, monkeypatch):
+    node_zip = tmp_path / "node.zip"
+    with zipfile.ZipFile(node_zip, "w") as archive:
+        for item in ("node.exe", "LICENSE", "unused"):
+            archive.writestr("node-v24.24.0-win-x64/" + item, b"example")
+    pnpm_archive = tmp_path / "pnpm.tgz"
+    with tarfile.open(pnpm_archive, "w:gz") as archive:
+        member = tarfile.TarInfo("package/bin/pnpm.mjs")
+        member.size = 3
+        archive.addfile(member, io.BytesIO(b"app"))
+    calls = []
+
+    def verified(package, target):
+        assert target.parent == tmp_path
+        calls.append(package[0])
+        return node_zip if package == bootstrap_windows.NODE else pnpm_archive
+
+    monkeypatch.setattr(bootstrap_windows, "verified", verified)
+    node, pnpm = bootstrap_windows.web_toolchain(tmp_path)
+    assert node.read_bytes() == b"example" and pnpm.read_bytes() == b"app"
+    assert not (node.parent / "unused").exists()
+    assert bootstrap_windows.web_toolchain(tmp_path) == (node, pnpm)
+    assert calls == ["node", "pnpm"]
+
+
+def test_new_source_install_bootstraps_venv_before_build(tmp_path, monkeypatch):
+    from scripts import launcher
+
+    monkeypatch.setattr(launcher, "ROOT", tmp_path)
+    monkeypatch.setattr(launcher, "PORTABLE", False)
+    monkeypatch.setattr(launcher, "os", SimpleNamespace(name="nt", pathsep=";", environ={"PATH": "test"}))
+    monkeypatch.setattr(launcher, "sys", SimpleNamespace(executable="python.exe", version_info=(3, 12)))
+    monkeypatch.setattr(bootstrap_windows, "compiler", lambda: "compiler")
+    monkeypatch.setattr(launcher.shutil, "disk_usage", lambda _: SimpleNamespace(free=8 * 1024**3))
+    calls = []
+    monkeypatch.setattr(bootstrap_windows, "bootstrap", lambda: calls.append("native"))
+    node = tmp_path / "tools/node.exe"
+    pnpm = tmp_path / "tools/pnpm/bin/pnpm.mjs"
+    monkeypatch.setattr(bootstrap_windows, "web_toolchain", lambda _: (node, pnpm))
+
+    def run(args, **kw):
+        if args[0] == node:
+            assert args[1] == pnpm and kw["env"]["PATH"] == str(node.parent) + ";test"
+        calls.append(args)
+
+    monkeypatch.setattr(launcher.subprocess, "run", run)
+    assert launcher.prepare(True, True) == "restart"
+    assert calls[0][-2:] == ["venv", ".venv"]
+    assert calls[1][-3:] == ["install", "-r", "requirements.lock"]
+    assert calls[2] == "native" and calls[3][-1] == "--frozen-lockfile" and calls[4][-1] == "build"
+    python = tmp_path / ".venv/Scripts/python.exe"
+    python.parent.mkdir(parents=True)
+    python.touch()
+    assert launcher.prepare(True, False) == "restart"
+    assert len(calls) == 5
+
+
+def test_setup_preserves_settings(tmp_path):
+    data = tmp_path / "workspace"
+    path = tmp_path / ".env"
+    first = configure.configure(path, data)
+    assert ":55432/" in first["DATABASE_URL"]
+    assert first["APP_ORIGIN"] == "http://127.0.0.1:8000"
+    assert first["EDIT_MODE"] == "local_edit"
+    assert len(first["APP_TOKEN"]) >= 32
+    original = path.read_bytes() + b"\nCUSTOM_MODEL=unchanged\n"
+    path.write_bytes(original)
+    secret_file = data / "s3.json"
+    before = secret_file.read_bytes()
+    assert configure.configure(path, data)["APP_TOKEN"] == first["APP_TOKEN"]
+    assert original == path.read_bytes()
+    assert secret_file.read_bytes() == before
+
+
+def test_port_conflict_leaves_socket_open():
+    with socket.socket() as service:
+        service.bind(("127.0.0.1", 0))
+        service.listen()
+        port = service.getsockname()[1]
+        with pytest.raises(native.Attention, match=str(port)):
+            native.free_port(port)
+        assert service.getsockname()[1] == port
+
+
+def test_wrong_program_path_or_creation_time_is_never_owned(tmp_path):
+    process = psutil.Process()
+    record = native.identity(process)
+    assert native.same_process(record).pid == process.pid
+    for change in ({"exe": "foreign.exe"}, {"created": record["created"] - 1}, {"args": ["different"]}):
+        assert native.same_process({**record, **change}) is None
+    manager = native.Supervisor(tmp_path, False)
+    manager.owned = {"Storage": record, "API": record}
+    assert manager.get("Storage") is None
+    assert manager.get("API") is None
+    manager.stop()
+    assert process.is_running()
+
+
+def test_low_space_and_version_check(tmp_path, monkeypatch):
+    manager = native.Supervisor(tmp_path, False)
+    with monkeypatch.context() as patch:
+        patch.setattr(native.shutil, "disk_usage", lambda path: SimpleNamespace(free=100))
+        with pytest.raises(native.Attention, match="Free"):
+            manager.setup()
+    manager.cluster.mkdir()
+    (manager.cluster / "PG_VERSION").write_text("17")
+    with pytest.raises(native.Attention, match="PostgreSQL"):
+        manager.setup()
+
+
+def test_bad_download_preserves_last_file(tmp_path, monkeypatch):
+    archive = tmp_path / "tool.zip"
+    archive.write_bytes(b"old")
+    new = tmp_path / "new"
+    new.write_bytes(b"incomplete")
+    monkeypatch.setattr(bootstrap_windows.urllib.request, "urlopen", lambda *a, **kw: new.open("rb"))
+    with pytest.raises(ValueError, match="Checksum"):
+        bootstrap_windows.verified(("example", "https://invalid.example", "broken"), archive)
+    assert archive.read_bytes() == b"old"
+    assert sorted(p.name for p in Path(tmp_path).iterdir()) == ["new", "tool.zip"]
+
+
+def test_heartbeat_loss_after_renewal(monkeypatch):
+    from vmerger import jobs
+    from vmerger.config import settings
+
+    monkeypatch.setattr(settings(), "lease_seconds", 3)
+    calls = []
+
+    def renew(job):
+        calls.append(job["id"])
+        if len(calls) > 1:
+            raise ConnectionError()
+        return True
+
+    monkeypatch.setattr(jobs, "heartbeat", renew)
+    with jobs.keep_alive({"id": 1}) as lost:
+        assert lost.wait(5)
+    assert calls == [1, 1]
+
+
+@pytest.mark.integration
+def test_stop_cancel_fences_running_job(project, monkeypatch, tmp_path):
+    from vmerger import jobs
+    from vmerger.config import settings
+    from vmerger.db import connect, enqueue
+
+    monkeypatch.setattr(settings(), "edit_mode", "cloud_ai")
+    with connect() as db:
+        enqueue(db, project["id"], "build_project", {}, "control-cancel")
+    job = jobs.claim()
+    monkeypatch.setenv("VMERGER_RUN_DIR", str(tmp_path))
+    (tmp_path / "cancel").touch()
+    with connect() as db, pytest.raises(jobs.LeaseLost):
+        jobs.fence(db, job)
+    jobs.fail(job, jobs.LeaseLost())
+    with connect() as db:
+        row = db.execute("SELECT status FROM jobs WHERE id=%s", (job["id"],)).fetchone()
+        assert row["status"] == "cancelled"

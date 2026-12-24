@@ -11,7 +11,7 @@ from google import genai
 from google.genai import errors, types
 
 from . import media
-from .ai_config import credentials, load_routing
+from .ai_config import allow_routes, credentials, load_routing
 from .contracts import Analysis, canonical_hash, normalize_embedding
 from .db import connect, jsonb
 
@@ -72,7 +72,7 @@ class CompatibleAdapter:
     def request(self, path, body):
         headers = {"Authorization": f"Bearer {self.key}"} if self.key else {}
         try:
-            with httpx.Client(timeout=120, follow_redirects=False) as client:
+            with httpx.Client(timeout=120, follow_redirects=False, trust_env=False) as client:
                 response = client.post(self.config.base_url.rstrip("/") + path, headers=headers, json=body)
             if response.status_code == 429 or response.status_code >= 500:
                 raise ConnectionError("AI endpoint temporarily unavailable")
@@ -153,6 +153,7 @@ class ProviderRouter:
     def __init__(self, job):
         self.job = job
         self.routing = load_routing()
+        allow_routes(self.routing)
         self.keys = credentials(self.routing)
         self.adapters: dict[str, Adapter] = {}
 
@@ -256,6 +257,9 @@ class ProviderRouter:
             "Describe meaningful scenes with source seconds in [0,"
             + str(duration)
             + "]. Include visible actions, places and subjects. Transcribe audible speech only when confident. "
+            "Keep a joke's setup, reply, pause, laughter and immediate reaction in one non-overlapping scene. "
+            "Use the original language, distinguish wind or music from speech, and leave uncertain speech empty. "
+            "Mark changes of location, action, camera shake or obscured lens. Avoid grouping unrelated events. "
             "Never describe unseen events. Scene ranges must be non-empty and inside the source.",
             Analysis,
             path,

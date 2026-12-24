@@ -1,0 +1,7 @@
+services:
+  api:
+    environment:
+      EDIT_MODE: cloud_drafts
+  worker:
+    environment:
+      EDIT_MODE: cloud_drafts

@@ -1,0 +1,373 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; media-src 'self' file: blob:">
+<title>VMerger · Сравнение монтажа</title>
+<style>
+:root{color-scheme:dark;--base:#101312;--ink:#f3f5ef;--muted:#a9b5ae;--line:#313c35;--lime:#d3fc89;--panel:#1a201d;--a:#e5e9dd;--warn:#ffd28a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--base);color:var(--ink);font:15px/1.45 "Segoe UI",Arial,sans-serif}
+main{width:min(1360px,93%);margin:auto;padding:20px 0 42px}
+button,input,textarea{font:inherit;color:inherit}
+button{border:1px solid var(--line);background:var(--panel);border-radius:8px;cursor:pointer;padding:9px 14px;font-weight:600;transition:background .12s}
+button:hover{background:#29352c}
+button:focus-visible,textarea:focus-visible{outline:2px solid var(--lime);outline-offset:3px}
+button[aria-pressed=true],button.strong{background:var(--lime);border-color:var(--lime);color:#182214}
+button.strong:hover{background:#e2ffb5}
+button:disabled{opacity:.5;cursor:default}
+[hidden]{display:none!important}
+nav,.line,.tags,.tabs,.votes,.actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+nav{justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:16px}
+.brand{font-weight:750;display:flex;align-items:center;font-size:19px;letter-spacing:-.7px;gap:8px}
+.brand svg{color:var(--lime)}
+.brand span{color:var(--muted);font:13px ui-monospace,Consolas,monospace;letter-spacing:0;border-left:1px solid var(--line);padding-left:12px;margin-left:6px}
+nav button,.small{font-size:13px}
+.kicker{font:600 11px/1.4 ui-monospace,Consolas,monospace;letter-spacing:1.6px;color:var(--lime);text-transform:uppercase}
+.top{display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap;margin:25px 0 22px}
+h1,h2,p{margin:0}
+h1{font-size:clamp(28px,3.55vw,52px);letter-spacing:-1.6px;line-height:1.13;font-weight:630;margin:5px 0 6px}
+h2{font-size:22px;font-weight:640;letter-spacing:-.5px}
+p,small{color:var(--muted)}
+.tabs button{font-size:14px}
+.board{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(330px,1fr);align-items:start;gap:26px}
+.player{min-width:0}
+.screen{background:black;position:relative;overflow:hidden;border:1px solid var(--line);border-radius:14px}
+video{display:block;width:100%;aspect-ratio:16/9;background:#080b09}
+.line{justify-content:space-between}
+.switch{display:flex;gap:5px}
+.switch button{padding:9px 18px;font-size:16px;min-width:68px}
+.transport{margin:12px 0}
+#clock{font-variant-numeric:tabular-nums;font-size:13px;color:var(--muted)}
+#note{margin-top:9px;min-height:20px;font-size:13px}
+#note.alert{color:var(--warn)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px}
+.hint{font-size:13px;margin:6px 0 15px}
+.vote{display:flex;gap:5px;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding:10px 0}
+.vote:last-child{font-weight:650}
+.votes{gap:4px;justify-content:flex-end;flex-wrap:nowrap}
+.votes button{padding:7px 10px;min-width:36px;font-size:13px;background:#111713}
+.votes button[aria-pressed=true]{background:var(--lime)}
+.votes button:hover{border-color:var(--lime)}
+textarea{resize:vertical;width:100%;background:#111713;border:1px solid var(--line);border-radius:8px;padding:10px;margin:6px 0;min-height:62px;font-size:14px}
+.actions{margin-top:10px}
+.actions button{flex:1;font-size:14px}
+#progress{color:var(--lime);font:13px ui-monospace,Consolas,monospace}
+#data{margin-top:28px;border-top:1px solid var(--line);padding-top:20px}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:14px}
+th,td{text-align:right;border-bottom:1px solid var(--line);padding:10px 6px;overflow-wrap:anywhere;width:27%}
+th:first-child,td:first-child{width:46%;text-align:left;color:var(--muted)}
+th{color:var(--lime)}
+.tags button{font-variant-numeric:tabular-nums;color:var(--warn);padding:6px 9px;font-size:13px}
+#flags{display:grid;gap:15px;margin-top:18px}
+#flags strong{display:block;font-size:14px;margin-bottom:8px}
+details{margin-top:20px;border-top:1px solid var(--line);padding-top:14px}
+summary{cursor:pointer;color:var(--muted)}
+#inspection{margin:0 0 15px;padding-top:10px;font-size:13px}
+#inspection p{font-size:12px}
+#inspection .fields{display:grid;grid-template-columns:1fr 65px 65px;align-items:center;text-align:center;gap:6px;padding-top:8px}
+#inspection .fields span{text-align:left}
+#inspection input{min-width:0;width:100%;padding:6px;border:1px solid var(--line);border-radius:5px;background:#111713;font-variant-numeric:tabular-nums}
+#inspection input:invalid{border-color:var(--warn)}
+#inspection input:disabled{opacity:.7}
+#quality{color:var(--lime);font-weight:600;margin:8px 0}
+details p{max-width:92ch;margin-top:10px;font-size:14px}
+footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-top:20px;font-size:13px;color:var(--muted)}
+@media(max-width:900px){.board{grid-template-columns:1fr;gap:12px}.panel{padding:15px}.top{gap:14px}.transport{flex-wrap:wrap}.switch button{min-width:55px}.top{margin:20px 0 16px}.tabs button{padding:8px 11px}nav button{padding:8px 10px}}
+@media(max-width:540px){main{width:92%}.brand span{display:none}.line{gap:6px}.votes button{padding:7px 8px;min-width:32px}.vote{font-size:14px}.panel{padding:12px}th,td{font-size:12px;padding:8px 3px}.tabs{gap:5px}.tabs button{font-size:13px;padding:8px 9px}.switch button{padding:6px 15px}#mark{padding:8px;font-size:13px}#clock{order:3}h2{font-size:19px}}
+</style>
+</head>
+<body>
+<main>
+<nav>
+<div class="brand"><svg width="26" height="26" fill="none" viewBox="0 0 26 26" stroke="currentColor" stroke-width="2.7" stroke-linecap="round"><path d="M2 10v6m5-12v18M13 8v10m6-15v20m5-13v6"/></svg>VMerger<span>Сравнение монтажа</span></div>
+<div class="line"><button id="restart">Новый зритель</button><button id="save">Скачать оценки ↓</button></div>
+</nav>
+<div class="top">
+<div><div id="kicker" class="kicker"></div><h1 id="heading"></h1><p id="subtitle"></p></div>
+<div class="tabs" id="tabs"></div>
+</div>
+<div class="board">
+<section class="player">
+<div class="screen"><video id="film" playsinline controls preload="metadata"></video></div>
+<div class="line transport">
+<div class="switch" id="switch"></div>
+<div id="clock"></div>
+<button id="mark">＋ Отметить момент</button>
+</div>
+<p class="small">Переключайтесь между A и B на одной отметке. После финала вторая версия начнётся с начала.</p>
+<p id="note" role="status"></p>
+</section>
+<section class="panel">
+<div class="line"><h2>Какой вариант лучше?</h2><span id="progress"></span></div>
+<p class="hint" id="guide"></p>
+<div id="ratings"></div>
+<details id="inspection">
+<summary>Зафиксировать замечания</summary>
+<p>Заполните после просмотра. Ноль означает, что замечаний нет. Пропущенные поля не участвуют в расчёте.</p>
+<div class="fields" id="issues"></div>
+</details>
+<label for="notes" class="small">Где хочется изменить монтаж?</label>
+<textarea id="notes" placeholder="Например, обрывается ответ или повторяется план" maxlength="1600"></textarea>
+<div class="actions"><button id="reveal">Открыть метрики</button><button class="strong" id="next">Следующая пара →</button></div>
+</section>
+</div>
+<section id="data" hidden>
+<h2>Сравнение результатов</h2>
+<p id="outcome" class="hint"></p>
+<p id="quality" hidden></p>
+<table><thead id="thead"></thead><tbody id="metrics"></tbody></table>
+<div id="flags"></div>
+<details><summary>Как читать показатели</summary>
+<p id="description">Обе версии сделаны из одинаковых полных файлов в режиме Friends on tour, без музыки и надписей. В первом методе отбор основан на движении, яркости и уровнях звука. Во втором работают Whisper и Qwen с проверкой готового фильма.</p>
+<p>Проверка экспорта включает полное декодирование, профиль 720p30, звук AAC 48 кГц, соответствие плану с допуском в один кадр, разницу длительностей потоков до 100 мс и повторы до 1 мс. Допуск относительно заказанной длительности — одна секунда.</p>
+<p>Стык отмечен, если начало или конец фрагмента попадает внутрь сегмента Whisper дальше чем на 0,2 с от обеих границ. <span id="speech-basis">Обе версии проверены по общей разметке речи.</span> На слух проверьте, остались ли слова и фразы целыми. Личные данные могут остаться без отметки.</p>
+<p>Почти чёрные кадры отмечены с шагом 0,2 с. REC — фрагмент с индикатором записи и звуковой волной. В таких сценах редактор сохраняет реплику, даже если объектив закрыт. Решите при просмотре, стоит ли оставить этот приём.</p>
+<p id="performance">Время измерено от начала планирования с анализом до финальной проверки рендера. Подготовка исходников и загрузка в редактор не входят. Память — максимальная сумма RSS процессов по секундным измерениям. Общие страницы могут учитываться несколько раз. Память видеокарты отдельно не измерялась.</p>
+</details>
+</section>
+<footer><span id="stored">Данные остаются в этом браузере. Для переноса сохраните файл оценок.</span><span>Личный просмотр · без отправки в сеть</span></footer>
+</main>
+<script>
+const pairs = __TRIAL_DATA__;
+const $ = id => document.getElementById(id);
+const video = $("film");
+const titles = ["Сюжет","Речь","Ритм","В целом"];
+const sides = ["A","B"];
+const key = "vmerger-eval-1-"+pairs.flatMap(p => p.films.map(v=>v.ref)).join("-");
+let selection=0, side=0, state, pending=0;
+const timed = n => String(Math.floor(n/60)).padStart(2,"0")+":"+String(Math.floor(n%60)).padStart(2,"0");
+const number = n => n==null ? "—" : n.toLocaleString("ru-RU",{maximumFractionDigits:2});
+const versions = pairs[0].films.some(r=>r.arm==="v52");
+const release = pairs[0].films.some(r=>r.arm==="v53");
+const method = r => versions?"Studio 5."+r.arm.slice(-1):r.arm === "device" ? "Whisper + Qwen "+r.model.toUpperCase() : "Без AI";
+const pair = () => pairs[selection];
+const rating = () => state.answers[selection];
+const ordered = () => rating().flip ? [...pair().films].reverse() : pair().films;
+function clearSession(){
+  const random = crypto.getRandomValues(new Uint32Array(pairs.length+1));
+  state={version:1,viewer:random[0].toString(16),answers:pairs.map((p,i)=>({
+    id:p.id,flip:!!(random[i+1]%2),votes:[null,null,null,null],notes:"",open:false,
+    revealedBeforeVote:false
+  }))};
+}
+try {state=JSON.parse(localStorage.getItem(key))} catch {}
+if (!state || state.version!==1 || state.answers?.length!==pairs.length) clearSession();
+function save(){
+  try {localStorage.setItem(key,JSON.stringify(state))}
+  catch {$("stored").textContent="Автосохранение отключено. Скачайте оценки перед закрытием."}
+}
+function setNote(str,warning=false){
+  $("note").textContent=str;
+  $("note").className=warning?"alert":"";
+}
+function button(label,callback,pressed){
+  const el=document.createElement("button");
+  el.type="button";el.textContent=label;el.onclick=callback;
+  if(pressed!==undefined) el.setAttribute("aria-pressed",String(pressed));
+  return el;
+}
+function loadFilm(n,t=0,resume=false){
+  side=n; pending=t;
+  const row=ordered()[side];
+  video.pause();
+  video.onloadedmetadata=()=>{
+    video.currentTime=Math.max(0,Math.min(pending,video.duration-.25));
+    if(resume) video.play().catch(()=>{});
+  };
+  video.src=row.file;
+  video.load();
+  $("switch").replaceChildren(...sides.map((label,j)=>button(
+    label+(rating().open?" · "+method(ordered()[j]):""),
+    ()=>loadFilm(j,video.ended?0:video.currentTime,!video.paused),j===side)));
+  setNote(rating().open?"Вариант "+sides[n]+" · "+method(row):"Вариант "+sides[n]+" · порядок выбран случайно");
+}
+video.ontimeupdate=()=>{$("clock").textContent=timed(video.currentTime)+" / "+timed(video.duration||0)};
+video.onerror=()=>setNote("Не удалось открыть MP4. Проверьте расположение папок рядом с отчётом.",true);
+function drawVotes(){
+  $("ratings").replaceChildren(...titles.map((title,i)=>{
+    const row=document.createElement("div");row.className="vote";
+    const text=document.createElement("span");text.textContent=title;
+    const buttons=document.createElement("div");buttons.className="votes";
+    ["A","B","Равно","—"].forEach((choice,j)=>{
+      const b=button(choice,()=>{
+        rating().votes[i]=rating().votes[i]===j?null:j;
+        save();drawVotes();
+      },rating().votes[i]===j);
+      b.title=j===3?"Не могу оценить":choice;
+      b.setAttribute("aria-label",title+" · "+b.title);
+      buttons.append(b);
+    });
+    row.append(text,buttons);return row;
+  }));
+  $("progress").textContent=rating().votes.filter(x=>x!==null).length+" / 4";
+}
+function drawIssues(){
+ const answer=rating();
+ answer.observations??=[{},{}];
+ const grid=$("issues");
+ grid.replaceChildren();
+ for(const title of ["","A","B"]){
+   const el=document.createElement("b"); el.textContent=title; grid.append(el);
+ }
+ for(const [key,title] of [["edits","Нужные правки"],["speech","Стыки с обрывом речи"],["dark_s","Лишняя темнота, с"]]){
+   const label=document.createElement("span"); label.textContent=title; grid.append(label);
+   ordered().forEach((r,j)=>{
+     const field=document.createElement("input");
+     field.type="number";field.min="0";field.step=key==="dark_s"?"0.1":"1";
+     if(key!=="edits")field.max=String(key==="speech"?r.joins:r.video_s);
+     field.setAttribute("aria-label",sides[j]+" · "+title);
+     field.placeholder="—";field.value=answer.observations[j][key]??"";
+     field.disabled=answer.open;
+     field.oninput=()=>{
+       if(!answer.open){
+         answer.observations[j][key]=field.validity.valid&&field.value!==""?field.valueAsNumber:null;
+         save();
+       }
+     };
+     grid.append(field);
+   });
+ }
+}
+function drawScores(){
+ const result=ordered();
+ drawIssues();
+ $("data").hidden=!rating().open;
+ $("guide").textContent=rating().open?"Методы раскрыты. Изменения оценок после раскрытия сохраняются отдельно.":"Посмотрите обе версии целиком. Выберите «—», если критерий неприменим.";
+ $("reveal").textContent=rating().open?"К метрикам ↓":"Открыть метрики";
+ if(!rating().open)return;
+ const tr=(cells,th=false)=>{
+   const row=document.createElement("tr");
+   cells.forEach(value=>{const cell=document.createElement(th?"th":"td");cell.textContent=value;row.append(cell)});
+   return row;
+ };
+ $("thead").replaceChildren(tr(["Показатель",...result.map((r,i)=>sides[i]+" · "+method(r))],true));
+ $("outcome").textContent="Сравниваем два процесса монтажа целиком. Оценку сюжета и ритма даёт зритель.";
+ if(release){
+   $("performance").hidden=false;
+   $("speech-basis").textContent=result.every(r=>r.same_speech_intervals)
+     ?"Обе версии независимо получили одинаковые отметки речи."
+     :"Отметки речи разошлись. Это также влияет на число предупреждений.";
+   $("description").textContent="Обе версии заново собирают фильм из одинаковых исходников. Studio 5.3 может менять границы речи и продолжительность видов. Метки речи помогают выбрать места для проверки на слух. Каждую склейку оценивайте по звуку.";
+   $("outcome").textContent="Сравниваем фильмы целиком. Техническая проверка не заменяет просмотр.";
+   $("quality").hidden=false;
+   const ok=result.every(r=>r.integrity_ok&&r.target_ok&&r.decode_ok);
+   $("quality").textContent=ok?"Файлы декодированы, длительность и формат проверены.":"Проверить технические отклонения.";
+   $("quality").style.color=ok?"":"var(--warn)";
+ }else if(versions){
+   $("performance").hidden=true;
+   $("description").textContent="Обе версии используют монтажный план Studio 5.1. Studio 5.2 подбирает дополнительные видеовставки для диалогов. Проверяем порядок и границы исходных клипов, прежние вставки и совпадение декодированного звука. Похожие планы определяем по трём кадрам с каждой стороны склейки. Эта оценка приблизительна.";
+   $("outcome").textContent="Сравниваем изображение поверх одной и той же истории. Планы учитывают все вставки и возвращения к говорящему.";
+   $("quality").hidden=false;
+   $("quality").textContent=result.every(r=>r.passed)?"Все проверки пройдены. Зрительские оценки собираются отдельно.":"Есть отклонения. Проверьте отчёт и отмеченные фрагменты.";
+   if(!result.every(r=>r.passed)) $("quality").style.color="var(--warn)";
+   else $("quality").style.color="";
+ }
+ const rows=[
+   ["Проверка экспорта",r=>r.integrity_ok?"Пройдена":"Проверить"],
+   ["Длительность, с",r=>number(r.video_s)+(r.target_ok?"":" · вне цели")],
+   ["Разница длительности звука и видео, мс",r=>number(r.stream_delta_ms)],
+   ["Клипы / вставки",r=>r.clips+" / "+r.inserts],
+   ["Использовано записей",r=>r.sources+" из "+r.assets],
+   ["Медианная длина основного клипа, с",r=>number(r.median_clip_s)],
+   ["Доля самого частого источника",r=>number(r.largest_source_pct)+"%"],
+   ["Повтор исходных интервалов, с",r=>number(r.reuse_s)],
+   ["Речь по исходным отметкам, с",r=>number(r.speech_s)],
+   ["Почти чёрный кадр от 1 с, всего с",r=>number(r.dark_s)],
+   ["Из них с индикатором REC, с",r=>number(r.dark_recording_s)],
+   ["Тихие участки от 1 с, всего с",r=>number(r.quiet_s)],
+   ["Стыки с риском обрыва речи",r=>r.speech_risk==null?"Нет данных":r.speech_risk+" из "+r.joins+" · "+number(r.speech_risk_pct)+"%"],
+   ...(release?[
+   ["Планов дольше 12 с",r=>r.long_views],
+   ["Пропуски внутри фразы",r=>r.speech_gaps.length],
+   ["Начало внутри фразы",r=>r.opening_in_speech?"Проверить":"Нет метки"],
+   ["Анализ и планирование",r=>timed(r.planning_s)],
+   ["Рендер с проверками",r=>timed(r.render_s)],
+   ]:[]),
+   ...(versions?[
+   ["Звук двух версий",r=>r.audio_identical?"Совпадает":"Отличается"],
+   ["Планов с учётом вставок",r=>r.views],
+   ["Самый длинный план, с",r=>number(r.longest_view_s)],
+   ["Похожие соседние планы",r=>r.similar_joins]
+   ]:[
+   ["Анализ и планирование",r=>timed(r.planning_s)],
+   ["Рендер с проверками",r=>timed(r.render_s)],
+   ["Общее время",r=>timed(r.elapsed_s)],
+   ["Секунд работы на секунду фильма",r=>number(r.wall_per_output_s)],
+   ["Пиковая память процессов, МиБ",r=>number(r.peak_rss_mib)]])
+ ];
+ $("metrics").replaceChildren(...rows.map(([label,fn])=>tr([label,...result.map(fn)])));
+ $("flags").replaceChildren();
+ result.forEach((r,j)=>{
+   const section=document.createElement("div");
+   const head=document.createElement("strong");
+   head.textContent=sides[j]+" · Моменты для проверки";
+   const group=document.createElement("div");group.className="tags";
+   function add(t,title){group.append(button(timed(t)+" · "+title,()=>{
+     loadFilm(j,Math.max(0,t-2),true);video.scrollIntoView({block:"center",behavior:"smooth"});
+   }))}
+   r.listen_s.forEach(t=>add(t,"речь"));
+   if(r.opening_in_speech)add(0,"начало");
+   (r.additional_tail_s||[]).forEach(t=>add(t,"продолжение фразы"));
+   (r.speech_gaps||[]).forEach(w=>add(w.at,"пропуск речи"));
+   (r.similar_at||[]).forEach(t=>add(t,"похожие планы"));
+   r.dark.forEach(w=>add(w.at,w.recording_s?"темнота · REC":"темнота"));
+   r.quiet.forEach(w=>add(w.at,"тишина"));
+   (r.privacy_flags||[]).forEach(w=>add(w.at,"личные данные"));
+   (r.audio_checks||[]).forEach(t=>add(t,"сведение"));
+   (r.picture_checks||[]).forEach(w=>add(w.at,"изображение"));
+   const note=document.createElement("small");
+   note.textContent=r.reviewed_frames?"Модель проверила "+r.reviewed_frames+" кадров. Перед публикацией проверьте фильм целиком.":"Визуальная проверка приватности не проводилась.";
+   section.append(head,group,note);$("flags").append(section);
+ });
+}
+function select(index){
+ selection=index;
+ const r=pair().films[0];
+ $("kicker").textContent="Пара "+(index+1)+" из "+pairs.length+" · "+timed(r.target_s);
+ $("heading").textContent=pair().name;
+ $("subtitle").textContent=r.assets+" из "+r.available+" записей · "+timed(r.input_s)+" исходного видео · звук камеры";
+ $("tabs").replaceChildren(...pairs.map((p,i)=>button(p.name,()=>select(i),i===index)));
+ $("notes").value=rating().notes;
+ $("inspection").open=false;
+ drawVotes();drawScores();loadFilm(0);
+}
+$("notes").oninput=()=>{rating().notes=$("notes").value;save()};
+$("mark").onclick=()=>{
+ video.pause();
+ $("notes").value+=($("notes").value?"\n":"")+sides[side]+" · "+timed(video.currentTime)+"  ";
+ $("notes").focus();$("notes").oninput();
+};
+$("reveal").onclick=()=>{
+ const answer=rating();
+ const invalid=$("issues").querySelector("input:invalid");
+ if(invalid){$("inspection").open=true;invalid.reportValidity();return}
+ if(!answer.open){
+   answer.revealedBeforeVote=answer.votes[3]===null;
+   answer.before=[...answer.votes];answer.open=true;save();drawScores();
+   loadFilm(side,video.currentTime);
+ }
+ $("data").scrollIntoView({block:"start",behavior:"smooth"});
+};
+$("next").onclick=()=>select((selection+1)%pairs.length);
+$("restart").onclick=()=>{
+ if(!confirm("Начать новый просмотр? Сначала скачайте текущие оценки, если хотите их сохранить."))return;
+ clearSession();save();select(0);
+};
+$("save").onclick=()=>{
+ const results=state.answers.map((answer,i)=>{
+   const order=answer.flip?[...pairs[i].films].reverse():pairs[i].films;
+   const votes=vs=>Object.fromEntries(titles.map((title,j)=>[title,vs[j]===null?null:vs[j]===3?"skip":vs[j]===2?"tie":order[vs[j]].arm]));
+   return {id:answer.id,order:order.map(r=>r.arm),exports:order.map(r=>r.ref),
+     observations:Object.fromEntries(order.map((r,j)=>[r.arm,answer.observations?.[j]||{}])),
+     blind:votes(answer.before||answer.votes),revealed:answer.open,final:votes(answer.votes),notes:answer.notes};
+ });
+ const url=URL.createObjectURL(new Blob([JSON.stringify({viewer:state.viewer,results},null,2)],{type:"application/json"}));
+ const a=document.createElement("a");a.href=url;a.download="vmerger-"+state.viewer+".json";a.click();
+ setTimeout(()=>URL.revokeObjectURL(url),2000);
+};
+save();select(0);
+</script>
+</body>
+</html>

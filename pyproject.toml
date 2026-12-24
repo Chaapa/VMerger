@@ -8,13 +8,16 @@ version = "0.1.0"
 description = "Chat-directed video stories with private S3 media storage"
 license = {file = "LICENSE"}
 requires-python = ">=3.12"
-dependencies = ["fastapi", "uvicorn", "pydantic-settings", "psycopg[binary]", "boto3", "google-genai", "httpx", "python-dotenv", "alembic", "prometheus-client", "itsdangerous"]
+dependencies = ["psutil", "fastapi", "uvicorn", "pydantic-settings", "psycopg[binary]", "boto3", "google-genai", "httpx", "python-dotenv", "alembic", "prometheus-client", "itsdangerous", "PyJWT[crypto]>=2.15.1"]
 
 [project.optional-dependencies]
-dev = ["pytest", "pytest-cov", "httpx", "hypothesis", "ruff"]
+dev = ["pytest", "pytest-cov", "httpx", "hypothesis", "ruff", "numpy"]
 
 [tool.setuptools.packages.find]
 include = ["vmerger*"]
+
+[tool.setuptools.package-data]
+vmerger = ["collection.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

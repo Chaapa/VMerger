@@ -1,11 +1,17 @@
+import os
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+    edit_mode: Literal["local_edit", "on_device", "local_ai", "cloud_ai", "cloud_drafts"] = "local_edit"
+    local_models_dir: Path = Path(".local/offline-ai")
+    ai_correction: bool = False
+    music_search_online: bool = False
     database_url: str
     database_schema: str = "public"
     s3_endpoint: str
@@ -22,12 +28,19 @@ class Settings(BaseSettings):
     ffmpeg_bin: str = "ffmpeg"
     ffprobe_bin: str = "ffprobe"
     scratch_dir: Path = Path(".local/scratch")
-    max_upload_mb: int = 500
+    soundtrack_dir: Path | None = None
+    max_upload_mb: int = 1024
     max_asset_seconds: int = 600
-    max_project_assets: int = 30
-    max_output_seconds: int = 300
+    max_project_assets: int = 128
+    max_output_seconds: int = 900
     lease_seconds: int = 120
+
+    @property
+    def uses_providers(self) -> bool:
+        return self.edit_mode in {"local_ai", "cloud_ai"}
+
 
 @lru_cache
 def settings() -> Settings:
-    return Settings()
+    # CLI entry points can set their private configuration after importing the media helpers.
+    return Settings(_env_file=os.getenv("VMERGER_ENV_FILE", ".env"))

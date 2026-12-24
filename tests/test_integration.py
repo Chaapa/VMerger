@@ -48,6 +48,78 @@ def drain():
         pipeline.process(job, FixtureProvider)
 
 
+def test_agent_directs_compact_montage_with_real_renderer(client, project, videos, monkeypatch):
+    roles = []
+
+    class MontageProvider(FixtureProvider):
+        def analyze(self, path, duration):
+            return Analysis(
+                scenes=[Scene(start=0, end=1.5, description="Two friends laugh", speech="Did you get that?")]
+            )
+
+        def call(self, role, prompt, schema):
+            roles.append(role)
+            if role in {"director", "editor"}:
+                assert "Did you get that?" in prompt and "setup" in prompt
+                return schema(title="Friends", summary="A laugh", favorites=[0])
+            if role == "reviewer":
+                assert "Did you get that?" in prompt
+            return super().call(role, prompt, schema)
+
+    monkeypatch.setenv("GEMINI_API_KEY", "fixture-no-network")
+    prefix = f"/api/projects/{project['id']}"
+    assert (
+        client.post(prefix + "/assets?name=video.mp4", content=videos[0][1].read_bytes()).status_code == 201
+    )
+    assert (
+        client.post(
+            prefix + "/assets?name=test.wav&license_note=PRIVATE_NOTE", content=videos[1].read_bytes()
+        ).status_code
+        == 201
+    )
+    assert client.post(prefix + "/analyze").status_code == 202
+    while job := jobs.claim():
+        pipeline.process(job, MontageProvider)
+    request = {
+        "text": "Make a funny film",
+        "request_id": str(uuid4()),
+        "montage": {"full_hd": False, "phone_copy": False},
+    }
+    assert client.post(prefix + "/messages", json=request).status_code == 202
+    while job := jobs.claim():
+        pipeline.process(job, MontageProvider)
+    snapshot = client.get(prefix).json()
+    assert roles == ["director", "music", "editor", "reviewer"]
+    plan = snapshot["edit_versions"][0]["plan"]
+    assert plan["clips"][0]["focus"] == "dialogue"
+    assert plan["montage"]["tracks"] and snapshot["renders"][0]["status"] == "ready"
+
+
+def test_agent_returns_music_references_without_authorizing_them(client, project, videos, monkeypatch):
+    class SearchProvider(FixtureProvider):
+        def call(self, role, prompt, schema):
+            if role == "music":
+                assert "search_style" in prompt
+                return MusicChoice(search_style="korean", rationale="User requested Korean rap")
+            return super().call(role, prompt, schema)
+
+    monkeypatch.setattr(settings(), "music_search_online", False)
+    monkeypatch.setenv("GEMINI_API_KEY", "fixture-no-network")
+    prefix = f"/api/projects/{project['id']}"
+    path = videos[0][0]
+    assert client.post(prefix + "/assets?name=fixture.mp4", content=path.read_bytes()).status_code == 201
+    assert client.post(prefix + "/analyze").status_code == 202
+    drain()
+    request = {"text": "Find Korean rap for the movie", "request_id": str(uuid4())}
+    assert client.post(prefix + "/messages", json=request).status_code == 202
+    while job := jobs.claim():
+        pipeline.process(job, SearchProvider)
+    snapshot = client.get(prefix).json()
+    assert any("Sunshine" in m["text"] and "CC BY" in m["text"] for m in snapshot["messages"])
+    assert snapshot["edit_versions"][0]["plan"]["music_asset_id"] is None
+    assert snapshot["renders"][0]["status"] == "ready"
+
+
 def test_real_pipeline_roundtrip_versions_and_metrics(client, project, videos, monkeypatch):
     paths, music = videos
     prefix = f"/api/projects/{project['id']}"
