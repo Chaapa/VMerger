@@ -40,6 +40,8 @@ In another terminal run `.\.venv\Scripts\python.exe -m vmerger.worker`. Set EDIT
 
 ## Build and validate the private ZIP
 
+Windows builds use `requirements-windows.lock` for CPython 3.12 x64. When updating a dependency, verify the wheel against its PyPI release metadata and commit its SHA-256 with the corresponding version in `requirements.lock`. Run the lock consistency test in `tests/test_launcher.py`. Check the final ZIP with current antivirus protection before running the archive tests. Stop if the archive is flagged.
+
 ```powershell
 .\.venv\Scripts\python.exe scripts/build_windows.py
 .\.venv\Scripts\python.exe scripts/test_windows.py dist/VMerger-Windows-x64.zip

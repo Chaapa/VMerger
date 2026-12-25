@@ -1,4 +1,5 @@
 import io
+import re
 import socket
 import tarfile
 import zipfile
@@ -9,6 +10,15 @@ import psutil
 import pytest
 
 from scripts import bootstrap_windows, configure, native
+
+
+def test_windows_wheel_pins_cover_the_exact_dependency_set():
+    root = Path(__file__).resolve().parents[1]
+    pins = (root / "requirements.lock").read_text().splitlines()
+    locked = (root / "requirements-windows.lock").read_text().splitlines()
+    assert [line.split()[0] for line in locked] == pins
+    for line in locked:
+        assert re.fullmatch(r"[a-zA-Z0-9._-]+==[a-zA-Z0-9.]+ --hash=sha256:[0-9a-f]{64}", line)
 
 
 def test_source_update_invalidates_old_editor(tmp_path):
@@ -76,7 +86,9 @@ def test_new_source_install_bootstraps_venv_before_build(tmp_path, monkeypatch):
     monkeypatch.setattr(launcher.subprocess, "run", run)
     assert launcher.prepare(True, True) == "restart"
     assert calls[0][-2:] == ["venv", ".venv"]
-    assert calls[1][-3:] == ["install", "-r", "requirements.lock"]
+    assert calls[1][-3:] == ["--require-hashes", "-r", "requirements-windows.lock"]
+    assert "--only-binary=:all:" in calls[1] and "--isolated" in calls[1]
+    assert "--ignore-scripts" in calls[3]
     assert calls[2] == "native" and calls[3][-1] == "--frozen-lockfile" and calls[4][-1] == "build"
     python = tmp_path / ".venv/Scripts/python.exe"
     python.parent.mkdir(parents=True)
@@ -217,9 +229,8 @@ def test_bad_download_preserves_last_file(tmp_path, monkeypatch):
 
 def test_heartbeat_loss_after_renewal(monkeypatch):
     from vmerger import jobs
-    from vmerger.config import settings
 
-    monkeypatch.setattr(settings(), "lease_seconds", 3)
+    monkeypatch.setattr(jobs, "settings", lambda: SimpleNamespace(lease_seconds=3))
     calls = []
 
     def renew(job):

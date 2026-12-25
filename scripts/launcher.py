@@ -135,7 +135,13 @@ def prepare(headless, install):
     if not packages:
         if not python.exists():
             run("Creating the Python environment", [sys.executable, "-m", "venv", ".venv"])
-        run("Installing Python packages", [python, "-m", "pip", "install", "-r", "requirements.lock"])
+        run(
+            "Installing verified Windows packages",
+            [
+                python, "-I", "-m", "pip", "--isolated", "install", "--disable-pip-version-check",
+                "--only-binary=:all:", "--require-hashes", "-r", "requirements-windows.lock",
+            ],
+        )
     try:
         if not ready:
             native_tools = "PostgreSQL, pgvector, storage and FFmpeg"
@@ -145,7 +151,7 @@ def prepare(headless, install):
             node, pnpm = _setup_tools("Node.js and pnpm", web_toolchain, tools)
             env = dict(os.environ, PATH=str(node.parent) + os.pathsep + os.environ.get("PATH", ""))
             args = [node, pnpm, "--dir", "web"]
-            run("Installing editor packages", [*args, "install", "--frozen-lockfile"], env)
+            run("Installing editor packages", [*args, "install", "--ignore-scripts", "--frozen-lockfile"], env)
             run("Building the editor", [*args, "run", "build"], env)
     except subprocess.CalledProcessError as exc:
         raise RuntimeError(

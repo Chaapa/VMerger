@@ -44,6 +44,7 @@ FILES = [
     "docs/first-run.md",
     "docs/first-run-ru.md",
     "docs/desktop.md",
+    "docs/downloads.md",
     "docs/local-setup.md",
     "docs/providers.md",
     "docs/images/on-device-setup.png",
@@ -111,18 +112,21 @@ def runtime(app, cache, wheels):
                 shutil.copyfileobj(source, file)
     pins = [
         line
-        for line in (ROOT / "requirements.lock").read_text().splitlines()
+        for line in (ROOT / "requirements-windows.lock").read_text(encoding="ascii").splitlines()
         if line and line.split("==")[0].lower() not in DEV
     ]
     (app / "runtime.lock").write_text("\n".join(pins) + "\n")
     python = app / "runtime/python.exe"
     args = [
         sys.executable,
+        "-I",
         "-m",
         "pip",
+        "--isolated",
         "install",
         "--disable-pip-version-check",
         "--only-binary=:all:",
+        "--require-hashes",
         "--no-compile",
         "--no-deps",
         "--target",
@@ -223,7 +227,9 @@ def build(out, cache, wheels, web):
     cache.mkdir(exist_ok=True, parents=True)
     if web:
         pnpm = shutil.which("pnpm")
-        subprocess.run([pnpm, "--dir", "web", "install", "--frozen-lockfile"], cwd=ROOT, check=True)
+        subprocess.run(
+            [pnpm, "--dir", "web", "install", "--ignore-scripts", "--frozen-lockfile"], cwd=ROOT, check=True
+        )
         subprocess.run([pnpm, "--dir", "web", "run", "build"], cwd=ROOT, check=True)
     with tempfile.TemporaryDirectory(dir=out) as folder:
         stage = Path(folder)
@@ -247,7 +253,7 @@ def build(out, cache, wheels, web):
         manifest = {
             "windows": "x64",
             "archives": [{"url": item[1], "sha256": item[2]} for item in [PYTHON, *packages]],
-            "python": pins,
+            "python": [line.split()[0] for line in pins],
             "web": json.loads((ROOT / "web/package.json").read_text())["dependencies"],
             "pgvector": "Built for x64 with the PostgreSQL headers and import library from this build.",
         }

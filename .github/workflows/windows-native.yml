@@ -15,7 +15,7 @@ jobs:
         with:
           node-version: "22"
       - run: npm install -g pnpm@11.25.0
-      - run: python -m pip install -r requirements.lock
+      - run: python -I -m pip --isolated install --only-binary=:all: --require-hashes -r requirements-windows.lock
       - run: python -m pytest -q tests/test_launcher_ui.py
       - name: Set up a fresh source checkout and verify startup
         run: python -B -m scripts.launcher --smoke --install

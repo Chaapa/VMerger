@@ -1,6 +1,8 @@
 # VMerger for Windows 11 x64
 
-## Studio 5.5 preview
+## Studio 5.5.1 RC1
+
+**Portable Windows ZIP** · Extract the whole folder, then double-click **Start VMerger.cmd**. You can try the sample without installing Python, Visual Studio, Docker or AI models. Close any running copy before starting this one. If your antivirus flags the file, stop and leave it in quarantine.
 
 **Starting from GitHub?** [Setup instructions in English](docs/first-run.md) · [Инструкция на русском](docs/first-run-ru.md). The source ZIP builds the editor locally. The portable ZIP instructions below apply to separately built archives.
 

@@ -658,7 +658,7 @@ function App() {
           <span className="brand-icon">
             <Film size={21} />
           </span>
-          VMerger<span className="beta">5.5</span>
+          VMerger<span className="beta">5.5.1</span>
         </button>
         <p className="sidebar-label">WORKSPACE</p>
         <button
