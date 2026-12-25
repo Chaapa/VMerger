@@ -2,7 +2,7 @@
 
 VMerger is a local video editor that turns a folder of clips into a first cut. Pick a style and length, lock the parts you like, then replace individual shots and compare the MP4 exports. You can edit without an AI account.
 
-**[Setup instructions in English](docs/first-run.md)** · [Инструкция на русском](docs/first-run-ru.md) · **[Source ZIP · 5.5.1 RC2](https://github.com/Chaapa/VMerger/archive/refs/tags/v5.5.1-rc.2.zip)** · [Architecture](docs/architecture.md) · [CI results](https://github.com/Chaapa/VMerger/actions/workflows/ci.yml)
+**[Download source ZIP · 5.5.1 RC2](https://github.com/Chaapa/VMerger/archive/refs/tags/v5.5.1-rc.2.zip)** · [SHA-256 and scan results](docs/verification/5.5.1-rc.2.md) · [Setup in English](docs/first-run.md) · [Инструкция на русском](docs/first-run-ru.md)
 
 ## Example edit · Seoul & Jeju
 
@@ -14,7 +14,9 @@ I asked VMerger to make a 24-second travel film from ten clips. The first cut mi
 
 ## Try it from GitHub
 
-The [5.5.1 RC2 source ZIP](https://github.com/Chaapa/VMerger/archive/refs/tags/v5.5.1-rc.2.zip) builds the editor on your computer. Extract it to a new folder. The demo shows Studio 5.3. [Check the download and read the earlier Defender notice](docs/downloads.md) before setup.
+The [source ZIP](https://github.com/Chaapa/VMerger/archive/refs/tags/v5.5.1-rc.2.zip) builds the editor on your computer. Extract it to a new folder. The demo shows Studio 5.3.
+
+**Windows download notice.** Defender quarantined an earlier archive. The [5.5.1 RC2 scan](docs/verification/5.5.1-rc.2.md) found no threats. If you see a warning, stop and [check the download](docs/downloads.md).
 
 To get the same revision with Git, use a fresh folder.
 
@@ -98,7 +100,7 @@ flowchart LR
 ```
 
 - [Architecture and code map](docs/architecture.md) · [AI planning workflow](docs/architecture.md#agent-workflow) · [Provider configuration](docs/providers.md)
-- [Development and testing](docs/testing.md) · [Windows setup](docs/local-setup.md) · [Server deployment](docs/deployment.md) · [Operations](docs/operations.md)
+- [Development and testing](docs/testing.md) · [CI results](https://github.com/Chaapa/VMerger/actions/workflows/ci.yml) · [Windows setup](docs/local-setup.md) · [Server deployment](docs/deployment.md) · [Operations](docs/operations.md)
 - [Editing guide in Russian](docs/montage.md) · [Music search and credits](docs/providers.md#music-search) · [Evaluation protocol](experiments/README.md)
 
 ## License
