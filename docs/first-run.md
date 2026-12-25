@@ -25,7 +25,7 @@ Stop any running VMerger instance before you start. Leave existing projects in t
 
 ### Windows 11 x64 without Docker
 
-Double-click **Start VMerger.cmd** with your normal Windows account. Running it as administrator can leave PostgreSQL unable to read temporary files during setup.
+Double-click **Start VMerger.cmd** with your normal Windows account. Running it as administrator can leave PostgreSQL unable to read temporary files during setup. Use short paths with English letters and digits for the application and its data. PostgreSQL setup can fail if the system's Windows code page cannot represent a folder name. Your original videos can keep their names.
 
 Before you start, install both prerequisites.
 

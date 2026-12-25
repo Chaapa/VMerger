@@ -12,6 +12,19 @@ import pytest
 from scripts import bootstrap_windows, configure, native
 
 
+@pytest.mark.parametrize(
+    "encoding,folder",
+    [("cp1251", "Юра Видео проекты"), ("cp1252", "Zoë Video projects"), ("ascii", "My Video projects")],
+)
+def test_native_fixture_paths_round_trip_through_windows_code_page(encoding, folder):
+    from scripts.test_windows import fixture_folders
+
+    names = fixture_folders(encoding)
+    assert names[0] == folder
+    for name in names:
+        assert name.encode(encoding).decode(encoding) == name and " " in name
+
+
 def test_windows_wheel_pins_cover_the_exact_dependency_set():
     root = Path(__file__).resolve().parents[1]
     pins = (root / "requirements.lock").read_text().splitlines()

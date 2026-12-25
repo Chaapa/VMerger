@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import locale
 import os
 import platform
 import socket
@@ -18,9 +19,30 @@ import psutil
 ORIGIN = "http://127.0.0.1:8000"
 
 
+def fixture_folders(encoding):
+    """Keep the native tool paths representable in Windows' ANSI code page."""
+    for pair in (
+        ("Юра Видео проекты", "Личные данные"),
+        ("Zoë Video projects", "Données privées"),
+        ("My Video projects", "Private data"),
+    ):
+        try:
+            for name in pair:
+                if name.encode(encoding).decode(encoding) != name:
+                    raise ValueError("Lossy native path")
+        except ValueError:
+            continue
+        return pair
+    raise ValueError(f"No supported directory name for {encoding}")
+
+
 def check(archive, work):
+    encoding = locale.getencoding()
+    folder_name, data_name = fixture_folders(encoding)
     report = {
         "system": platform.platform(),
+        "native_encoding": encoding,
+        "test_folders": [folder_name, data_name],
         "clean_machine": False,
         "archive_bytes": archive.stat().st_size,
         "network": "Loopback services, invalid external HTTP proxies. No OS-level isolation.",
@@ -28,8 +50,8 @@ def check(archive, work):
     with archive.open("rb") as f:
         report["sha256"] = hashlib.file_digest(f, "sha256").hexdigest()
     assert report["sha256"] == archive.with_suffix(".zip.sha256").read_text().split()[0]
-    run = work / ("Юра Видео проекты " + uuid4().hex[:8])
-    data = run / "Личные данные"
+    run = work / (folder_name + " " + uuid4().hex[:8])
+    data = run / data_name
     app = run / "VMerger"
     print("Working folder", run, flush=True)
     with zipfile.ZipFile(archive) as z:
@@ -233,7 +255,7 @@ def check(archive, work):
     assert b"Already completed local" in experiment(*args)
     report["checks"] = [
         "isolated data",
-        "Cyrillic and spaces",
+        "native folders with spaces and Cyrillic media folder",
         "developer tools removed from PATH",
         "duplicate launch",
         "V1 and V2",
