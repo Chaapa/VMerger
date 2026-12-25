@@ -27,6 +27,9 @@ def main():
     def watch():
         while not (run / "stop-api").exists():
             time.sleep(0.25)
+        from vmerger.local_models import models
+
+        models.shutdown()
         server.should_exit = True
 
     threading.Thread(target=watch, daemon=True).start()

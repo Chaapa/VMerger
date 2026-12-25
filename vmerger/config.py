@@ -36,6 +36,24 @@ class Settings(BaseSettings):
     lease_seconds: int = 120
 
     @property
+    def desktop_run(self) -> Path | None:
+        """Only the native Windows supervisor provides a private run directory for mode changes."""
+        folder = os.getenv("VMERGER_RUN_DIR")
+        if (
+            os.name == "nt"
+            and self.edit_mode == "local_edit"
+            and os.getenv("VMERGER_DESKTOP_MODELS") == "1"
+            and folder
+        ):
+            return Path(folder)
+        return None
+
+    @property
+    def on_device(self) -> bool:
+        run = self.desktop_run
+        return self.edit_mode == "on_device" or (run is not None and (run / "on-device").is_file())
+
+    @property
     def uses_providers(self) -> bool:
         return self.edit_mode in {"local_ai", "cloud_ai"}
 

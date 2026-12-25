@@ -131,13 +131,17 @@ def valid(path, size, digest):
         return hashlib.file_digest(f, "sha256").hexdigest() == digest
 
 
-def obtain(folder, stage, package):
+def obtain(folder, stage, package, progress=None):
     name, url, size, digest = package
     local = folder / name
     if local.is_symlink():
         raise ValueError(f"Unexpected link: {name}")
     print("Checking", name, flush=True)
+    if progress:
+        progress(0)
     if valid(local, size, digest):
+        if progress:
+            progress(size)
         return local
     path = stage / name
     print(f"Downloading {name} ({size / 1e6:.0f} MB)", flush=True)
@@ -146,6 +150,8 @@ def obtain(folder, stage, package):
             if out.tell() + len(chunk) > size:
                 raise ValueError(f"Unexpected size: {name}")
             out.write(chunk)
+            if progress:
+                progress(out.tell())
     if not valid(path, size, digest):
         raise ValueError(f"Checksum mismatch: {name}")
     return path
@@ -170,12 +176,20 @@ def unpack(archive, dest):
                 shutil.copyfileobj(src, out, 1024 * 1024)
 
 
-def install(folder):
+def install(folder, progress=None):
     folder.mkdir(parents=True, exist_ok=True)
+    total = sum(package[2] for package in PACKAGES)
+    completed = 0
+
+    def report(count):
+        if progress:
+            progress(completed + count, total)
+
     with tempfile.TemporaryDirectory(dir=folder) as temp:
         stage = Path(temp)
         for package in PACKAGES:
-            path = obtain(folder, stage, package)
+            path = obtain(folder, stage, package, report)
+            completed += package[2]
             if path.suffix == ".zip":
                 unpack(path, stage / ("whisper" if path.name.startswith("whisper") else "cuda"))
             elif path.parent == stage:
@@ -187,6 +201,7 @@ def install(folder):
                     dest.hardlink_to(stage / "whisper" / name)
                 except OSError:
                     shutil.copyfile(stage / "whisper" / name, dest)
+        report(0)
         for subdir in ("whisper", "cuda"):
             dest = folder / subdir
             dest.mkdir(exist_ok=True)
@@ -194,7 +209,7 @@ def install(folder):
                 raise ValueError(f"Unexpected install path: {subdir}")
             for binary in (stage / subdir).iterdir():
                 binary.replace(dest / binary.name)
-    print("Installed. Open Start VMerger AI.cmd.")
+    print("Installed. Open VMerger and choose AI models > On this PC > Use for auto montage.")
 
 
 def upgrade(folder, *, xl=False):

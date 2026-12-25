@@ -184,7 +184,7 @@ function Editor({
       if (view.memory)
         cards.push({
           at: elapsed + view.offset,
-          title: "Ранее",
+          title: "Earlier",
           kind: "callback",
         });
     }

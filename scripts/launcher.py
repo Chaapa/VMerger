@@ -21,8 +21,6 @@ MODES = {
     "Local edit": "local_edit",
     "Local AI": "local_ai",
     "Cloud AI": "cloud_ai",
-    "Whisper + Qwen": "on_device",
-    "Cloud drafts": "cloud_drafts",
 }
 
 
@@ -68,6 +66,18 @@ def _setup_tools(label, install, *args):
             ) from exc
 
 
+def editor_is_current(root):
+    """Rebuild the editor after pulling a frontend update into an existing checkout."""
+    web = root / "web"
+    index = web / "dist/index.html"
+    if not index.is_file():
+        return False
+    built = index.stat().st_mtime_ns
+    sources = [web / name for name in ("package.json", "pnpm-lock.yaml", "index.html", "vite.config.ts")]
+    sources.extend((web / "src").rglob("*"))
+    return all(not p.is_file() or p.stat().st_mtime_ns <= built for p in sources)
+
+
 def prepare(headless, install):
     if os.name != "nt" or struct.calcsize("P") != 8 or sys.version_info[:2] != (3, 12):
         raise RuntimeError("Use Windows x64 with 64-bit Python 3.12 or the portable Windows ZIP.")
@@ -87,7 +97,7 @@ def prepare(headless, install):
         and (tools / "weed/weed.exe").exists()
         and any((tools / "ffmpeg").glob("*/bin/ffmpeg.exe"))
     )
-    web = (ROOT / "web/dist/index.html").exists()
+    web = editor_is_current(ROOT)
     if packages and ready and web:
         return
     if not install:
@@ -97,12 +107,15 @@ def prepare(headless, install):
             )
         from tkinter import messagebox
 
-        if not messagebox.askokcancel(
-            "VMerger · Source setup",
-            "VMerger will set up Python packages and download about 550 MB of tools plus web packages "
+        prompt = (
+            "VMerger will rebuild the updated editor. This may download web packages. "
+            "Your projects and settings will stay in place. Continue?"
+            if packages and ready
+            else "VMerger will set up Python packages and download about 550 MB of tools plus web packages "
             "in this folder. Allow 4 GB of free space. Visual Studio C++ Build Tools are required. "
-            "Setup may take several minutes. Continue?",
-        ):
+            "Setup may take several minutes. Continue?"
+        )
+        if not messagebox.askokcancel("VMerger · Source setup", prompt):
             return False
     if shutil.disk_usage(ROOT).free < 4 * 1024**3:
         raise RuntimeError("Free at least 4 GB for the developer setup.")
@@ -179,10 +192,6 @@ def ai_check(manager):
     if check.returncode:
         raise Attention("Check config/ai.toml and the provider settings.")
     status = json.loads(check.stdout)
-    if manager.mode == "on_device":
-        if not status["ai_available"]:
-            raise Attention("Run Install local AI.cmd to install Whisper and Qwen on this PC.")
-        return "Whisper + Qwen"
     if not status["ai_available"]:
         raise Attention(
             "Configure all roles and credentials. Local AI also requires loopback IPs for every backup."
@@ -293,7 +302,7 @@ def gui(data, no_browser):
 
         def task():
             try:
-                if manager.mode not in {"local_edit", "cloud_drafts"}:
+                if manager.mode != "local_edit":
                     manager.recover()
                     manager.setup()
                     names = ai_check(manager)
@@ -376,11 +385,12 @@ def gui(data, no_browser):
                 if closing:
                     stop()
                 elif not no_browser:
-                    open_editor(models=view.mode.get() == "Cloud drafts")
+                    open_editor()
             elif key == "failed":
                 closing = False
                 state("Needs attention", value)
             elif key == "stopped":
+                view.mode.set("Local edit")
                 state("Stopped", value)
                 if closing:
                     root.destroy()
@@ -398,6 +408,9 @@ def gui(data, no_browser):
     def monitor():
         nonlocal interrupted
         if view.state == "Ready" or (interrupted and view.state == "Needs attention" and manager.owned):
+            if manager.mode == "local_edit":
+                enabled = (manager.run / "on-device").is_file()
+                view.report("AI", "Whisper + Qwen" if enabled else "Off · Local edit")
             failed = manager.healthy()
             if failed and interrupted != failed:
                 interrupted = failed
@@ -423,11 +436,8 @@ def gui(data, no_browser):
         lambda: open_editor(True),
         lambda: open_editor(models=True),
     )
-    if os.getenv("VMERGER_START_LOCAL_AI") == "1":
-        view.mode.set("Whisper + Qwen")
-        view._change_mode()
     root.protocol("WM_DELETE_WINDOW", close)
-    state("Stopped")
+    launch()
     root.update_idletasks()
     left = max(0, (root.winfo_screenwidth() - root.winfo_reqwidth()) // 2)
     top = max(0, (root.winfo_screenheight() - root.winfo_reqheight()) // 3)

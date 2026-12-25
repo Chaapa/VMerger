@@ -195,9 +195,9 @@ def _auto_plan(job, provider, project, message, assets, scenes):
     payload = message["payload"]
     device = payload.get("on_device", False)
     if device != job["input"].get("on_device", False) or (
-        device and (provider is not None or settings().edit_mode != "on_device")
+        device and (provider is not None or not settings().on_device)
     ):
-        raise jobs.EditError("Restart VMerger in Whisper + Qwen mode.")
+        raise jobs.EditError("Enable Whisper and Qwen in AI models → On this PC.")
     if payload["local_montage"] != (provider is None):
         raise jobs.EditError("Editor mode has changed. Start the montage again.")
     assets = {k: assets[k] for k in payload["asset_ids"]}
@@ -779,8 +779,8 @@ def reindex_embeddings(job, provider):
 
 def process(job, provider_factory=ProviderRouter):
     local = job["kind"] == "build_project" and job.get("input", {}).get("local_montage") is True
-    if job.get("input", {}).get("on_device") and (settings().edit_mode != "on_device" or not local):
-        raise jobs.EditError("Restart VMerger in Whisper + Qwen mode.")
+    if job.get("input", {}).get("on_device") and (not settings().on_device or not local):
+        raise jobs.EditError("Enable Whisper and Qwen in AI models → On this PC.")
     if not settings().uses_providers and job["kind"] != "render_version" and not local:
         raise jobs.EditError("Provider AI is disabled in this mode.")
     settings().scratch_dir.mkdir(parents=True, exist_ok=True)

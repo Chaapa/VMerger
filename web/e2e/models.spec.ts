@@ -61,6 +61,94 @@ test("local and provider keys stay separate", async ({
   await expect(dialog).toHaveCount(0);
 });
 
+test("optional local setup can be cancelled, retried and switched without leaving a project", async ({
+  page,
+}) => {
+  const state = {
+    running: false,
+    cancelling: false,
+    installed: false,
+    enabled: false,
+    error: "",
+    percent: 0,
+  };
+  const actions: string[] = [];
+  await page.route("**/api/config", async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({
+      json: {
+        ...(await response.json()),
+        desktop_models: true,
+        cloud_optional: true,
+        edit_mode: state.enabled ? "on_device" : "local_edit",
+        ai_available: state.enabled,
+      },
+    });
+  });
+  await page.route("**/api/local-models", async (route) => {
+    if (route.request().method() === "POST") {
+      const { action } = route.request().postDataJSON();
+      actions.push(action);
+      if (action === "install") {
+        state.running = true;
+        state.percent = 35;
+        state.error = "";
+      } else if (action === "cancel") {
+        state.running = false;
+      } else state.enabled = action === "enable";
+    }
+    await route.fulfill({ json: state });
+  });
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  await page.goto("/");
+  await page
+    .getByRole("button", { name: "New project", exact: true })
+    .last()
+    .click();
+  await page.getByLabel("Project title").fill("Optional setup");
+  await button("Create project").click();
+  await expect(
+    page.getByRole("heading", { name: "Optional setup" }),
+  ).toBeVisible();
+  await button("AI models").click();
+  await button("On this PC").click();
+  const download = button("Download models · 3.27 GB");
+  await expect(download).toBeVisible();
+  expect(actions).toEqual([]);
+  await download.click();
+  await expect(
+    page.getByRole("progressbar", { name: "Model setup" }),
+  ).toHaveAttribute("value", "35");
+  await button("Close AI models").click();
+  await button("AI models").click();
+  await button("Cancel download").click();
+  await download.click();
+  await expect(button("Cancel download")).toBeVisible();
+  state.running = false;
+  state.error = "Download interrupted.";
+  await button("Retry download").click();
+  await expect(button("Cancel download")).toBeVisible();
+  state.running = false;
+  state.installed = true;
+  await button("Use for auto montage").click();
+  await expect(button("Turn off on-device AI")).toBeEnabled();
+  await button("Turn off on-device AI").click();
+  await expect(button("Use for auto montage")).toBeEnabled();
+  await button("Close AI models").click();
+  await expect(
+    page.getByRole("heading", { name: "Optional setup" }),
+  ).toBeVisible();
+  expect(actions).toEqual([
+    "install",
+    "cancel",
+    "install",
+    "install",
+    "enable",
+    "disable",
+  ]);
+});
+
 for (const kind of ["chatgpt", "openrouter"]) {
   test(
     "browser sign-in and return · " + kind,
@@ -124,7 +212,7 @@ for (const kind of ["chatgpt", "openrouter"]) {
       const button = (name: string) =>
         page.getByRole("button", { name, exact: true });
       await button("AI models").click();
-      if (!gpt) await button("Gemini").click();
+      await button(gpt ? "GPT" : "Gemini").click();
       const popup = page.waitForEvent("popup");
       await button(
         gpt ? "Continue with ChatGPT" : "Sign in with OpenRouter",

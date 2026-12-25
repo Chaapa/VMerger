@@ -11,6 +11,23 @@ import pytest
 from scripts import bootstrap_windows, configure, native
 
 
+def test_source_update_invalidates_old_editor(tmp_path):
+    import os
+
+    from scripts.launcher import editor_is_current
+
+    index = tmp_path / "web/dist/index.html"
+    source = tmp_path / "web/src/LocalModels.tsx"
+    index.parent.mkdir(parents=True)
+    source.parent.mkdir()
+    source.touch()
+    assert not editor_is_current(tmp_path)
+    index.touch()
+    assert editor_is_current(tmp_path)
+    os.utime(index, (1, 1))
+    assert not editor_is_current(tmp_path)
+
+
 def test_source_toolchain_is_local_and_reusable(tmp_path, monkeypatch):
     node_zip = tmp_path / "node.zip"
     with zipfile.ZipFile(node_zip, "w") as archive:

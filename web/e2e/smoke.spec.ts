@@ -19,7 +19,7 @@ test("real workspace, empty metrics, dark theme and mobile layout", async ({
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/");
   await expect(page.getByLabel("Workspace key")).toBeHidden();
-  await page.getByText("Sign in manually",{exact:true}).click();
+  await page.getByText("Sign in manually", { exact: true }).click();
   await page.getByLabel("Workspace key").fill(token);
   await page.getByRole("button", { name: "Open workspace" }).click();
   await expect(

@@ -150,7 +150,7 @@ def allow_routes(config: RoutingConfig):
 
 
 def public_status():
-    if settings().edit_mode == "on_device":
+    if settings().on_device:
         from . import acoustics, dialogue, vision
         from .offline_runtime import large_ready, ready
 

@@ -31,7 +31,6 @@ DEV = {
 }
 FILES = [
     "Start VMerger.cmd",
-    "Start VMerger AI.cmd",
     "Install local AI.cmd",
     "Install local AI 4B.cmd",
     "Install local AI 8B.cmd",
@@ -47,7 +46,7 @@ FILES = [
     "docs/desktop.md",
     "docs/local-setup.md",
     "docs/providers.md",
-    "docs/images/launcher-start.png",
+    "docs/images/on-device-setup.png",
     "docs/montage.md",
     "experiments/__init__.py",
     "experiments/pairs.py",

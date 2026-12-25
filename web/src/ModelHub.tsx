@@ -13,6 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { api } from "./api";
+import { LocalModels } from "./LocalModels";
 import {
   choices,
   describe,
@@ -39,6 +40,7 @@ type Props = {
   onClose: () => void;
   mode: string;
   optional: boolean;
+  refreshDesktop?: () => Promise<void>;
 };
 const usage = "https://chatgpt.com/settings/usage";
 
@@ -46,10 +48,12 @@ export function ModelCard({
   route,
   open,
   mode,
+  desktop,
 }: {
   route: CloudRoute | null;
   open: () => void;
   mode: string;
+  desktop: boolean;
 }) {
   return (
     <button className="model-card" onClick={open}>
@@ -64,7 +68,9 @@ export function ModelCard({
         <p>
           {route
             ? route.model
-            : "Use ChatGPT, Claude, Gemini and more for a first cut."}
+            : desktop
+              ? "Add Whisper and Qwen on this PC or connect ChatGPT, Claude or Gemini."
+              : "Use ChatGPT, Claude, Gemini and more for a first cut."}
         </p>
       </div>
       <div className="model-bottom">
@@ -85,7 +91,15 @@ export function ManageUsage() {
   );
 }
 
-export function ModelHub({ route, onChange, onClose, mode, optional }: Props) {
+export function ModelHub({
+  route,
+  onChange,
+  onClose,
+  mode,
+  optional,
+  refreshDesktop,
+}: Props) {
+  const [local, setLocal] = useState(!!refreshDesktop && !route);
   const modal = useRef<HTMLDialogElement>(null);
   const field = useRef<HTMLInputElement>(null);
   const [status, setStatus] = useState<Status>();
@@ -113,6 +127,7 @@ export function ModelHub({ route, onChange, onClose, mode, optional }: Props) {
       : status?.keys.includes(choice));
   const pending = waiting || busy;
   function select(id: Provider, m: Method) {
+    setLocal(false);
     setChoice(id);
     setMethod(m);
     setError("");
@@ -145,7 +160,7 @@ export function ModelHub({ route, onChange, onClose, mode, optional }: Props) {
         if (!live) return;
         setStatus(s);
         setProfile(s.client || s.profiles[0] || "");
-        if (!s.can_sign_in && gpt) select("openai", "router");
+        if (!s.can_sign_in && gpt && !local) select("openai", "router");
       })
       .catch((e) => {
         if (live) setError(e.message);
@@ -200,7 +215,7 @@ export function ModelHub({ route, onChange, onClose, mode, optional }: Props) {
   }, [waiting, gpt]);
   const [reload, setReload] = useState(0);
   useEffect(() => {
-    if (!gpt || !status?.chatgpt) return;
+    if (local || !gpt || !status?.chatgpt) return;
     let live = true;
     setCatalog([]);
     setError("");
@@ -218,7 +233,7 @@ export function ModelHub({ route, onChange, onClose, mode, optional }: Props) {
     return () => {
       live = false;
     };
-  }, [gpt, status?.client, status?.chatgpt, reload]);
+  }, [gpt, status?.client, status?.chatgpt, reload, local]);
   function matches(m: Method, id: Provider) {
     return route?.method === m && (m !== "key" || id === route.choice);
   }
@@ -327,7 +342,9 @@ export function ModelHub({ route, onChange, onClose, mode, optional }: Props) {
           <div>
             <h2 id="model-title">AI models</h2>
             <p>
-              Choose who suggests the first cut. You review it before export.
+              {refreshDesktop
+                ? "Add local models or connect a cloud service. You can change this anytime."
+                : "Choose who suggests the first cut. You review it before export."}
             </p>
           </div>
           <button
@@ -345,11 +362,23 @@ export function ModelHub({ route, onChange, onClose, mode, optional }: Props) {
             role="group"
             aria-label="Choose a provider"
           >
+            {refreshDesktop && (
+              <button
+                disabled={pending}
+                aria-pressed={local}
+                onClick={() => setLocal(true)}
+              >
+                <span className="model-mark">
+                  <Cpu size={16} />
+                </span>
+                On this PC
+              </button>
+            )}
             {choices.map((id) => (
               <button
                 key={id}
                 disabled={pending}
-                aria-pressed={id === choice}
+                aria-pressed={!local && id === choice}
                 onClick={() =>
                   select(
                     id,
@@ -375,244 +404,250 @@ export function ModelHub({ route, onChange, onClose, mode, optional }: Props) {
               </button>
             ))}
           </div>
-          <div className="hub-config">
-            <h3>
-              {current.name}
-              <span>{current.vendor !== current.name && current.vendor}</span>
-            </h3>
-            <div
-              className="route-switch"
-              aria-label="Connection method"
-              role="group"
-            >
-              {showGPT && (
-                <button
-                  disabled={pending}
-                  aria-pressed={gpt}
-                  onClick={() => select(choice, "chatgpt")}
-                >
-                  ChatGPT
-                </button>
-              )}
-              <button
-                disabled={pending}
-                aria-pressed={method === "router"}
-                onClick={() => select(choice, "router")}
+          {local && refreshDesktop ? (
+            <LocalModels refresh={refreshDesktop} />
+          ) : (
+            <div className="hub-config">
+              <h3>
+                {current.name}
+                <span>{current.vendor !== current.name && current.vendor}</span>
+              </h3>
+              <div
+                className="route-switch"
+                aria-label="Connection method"
+                role="group"
               >
-                {choice === "openrouter" ? "Account" : "OpenRouter"}
-              </button>
-              <button
-                disabled={pending}
-                aria-pressed={!account}
-                onClick={() => select(choice, "key")}
-              >
-                <KeyRound size={14} /> API key
-              </button>
-            </div>
-            <p className="method-explain">
-              {gpt
-                ? "Use an eligible ChatGPT plan or credits for this draft."
-                : account
-                  ? "Sign in with OpenRouter to use " +
-                    current.name +
-                    ". OpenRouter handles billing."
-                  : "Use a key issued by " +
-                    current.vendor +
-                    ". This computer keeps it in memory for up to one hour."}
-            </p>
-            {linked ? (
-              <div className="connected-state">
-                <span>
-                  <CircleCheck size={16} />
-                  {account
-                    ? gpt
-                      ? "Using ChatGPT plan"
-                      : "OpenRouter connected"
-                    : "Key saved for this session"}
-                </span>
-                <button
-                  disabled={pending}
-                  onClick={() =>
-                    disconnect(
-                      gpt
-                        ? "chatgpt"
-                        : account
-                          ? "openrouter"
-                          : "key-" + choice,
-                    )
-                  }
-                >
-                  {account ? "Disconnect" : "Remove key"}
-                </button>
-              </div>
-            ) : account ? (
-              <div className="sign-account">
-                {gpt && !!status?.profiles.length && (
-                  <label>
-                    ChatGPT account
-                    <select
-                      value={profile}
-                      disabled={pending}
-                      onChange={(e) => setProfile(e.target.value)}
-                    >
-                      {status.profiles.map((id, i) => (
-                        <option key={id} value={id}>
-                          Account {i + 1}
-                        </option>
-                      ))}
-                      <option value="">Add an account</option>
-                    </select>
-                  </label>
-                )}
-                {waiting ? (
-                  <div className="row">
-                    <LoaderCircle className="spin" size={16} /> Finish sign-in
-                    in your browser.
-                    <button onClick={() => disconnect("pending")}>
-                      Cancel
-                    </button>
-                  </div>
-                ) : (
+                {showGPT && (
                   <button
-                    className={gpt ? "gpt-login" : "secondary"}
-                    disabled={!status || busy}
-                    onClick={login}
+                    disabled={pending}
+                    aria-pressed={gpt}
+                    onClick={() => select(choice, "chatgpt")}
                   >
-                    {gpt ? (
-                      "Continue with ChatGPT"
-                    ) : (
-                      <>
-                        Sign in with OpenRouter <ExternalLink size={15} />
-                      </>
-                    )}
+                    ChatGPT
                   </button>
                 )}
-              </div>
-            ) : (
-              <label>
-                {current.vendor} API key
-                <input
-                  key={choice}
-                  disabled={busy}
-                  type="password"
-                  autoComplete="off"
-                  placeholder="Paste your key"
-                  ref={field}
-                  maxLength={4096}
-                />
-              </label>
-            )}
-            {welcome && gpt && linked && (
-              <div className="gpt-welcome" role="alert">
-                <strong>You're using your ChatGPT plan</strong>
-                <p>
-                  Eligible requests use your plan or credits. You can manage
-                  usage in ChatGPT settings.
-                </p>
                 <button
-                  className="secondary"
-                  onClick={() => {
-                    try {
-                      localStorage.setItem("vmerger.gptWelcome", "1");
-                    } catch {}
-                    setWelcome(false);
-                  }}
+                  disabled={pending}
+                  aria-pressed={method === "router"}
+                  onClick={() => select(choice, "router")}
                 >
-                  Got it
+                  {choice === "openrouter" ? "Account" : "OpenRouter"}
+                </button>
+                <button
+                  disabled={pending}
+                  aria-pressed={!account}
+                  onClick={() => select(choice, "key")}
+                >
+                  <KeyRound size={14} /> API key
                 </button>
               </div>
-            )}
-            {gpt ? (
-              linked && (
-                <>
-                  <div className="account-model">
+              <p className="method-explain">
+                {gpt
+                  ? "Use an eligible ChatGPT plan or credits for this draft."
+                  : account
+                    ? "Sign in with OpenRouter to use " +
+                      current.name +
+                      ". OpenRouter handles billing."
+                    : "Use a key issued by " +
+                      current.vendor +
+                      ". This computer keeps it in memory for up to one hour."}
+              </p>
+              {linked ? (
+                <div className="connected-state">
+                  <span>
+                    <CircleCheck size={16} />
+                    {account
+                      ? gpt
+                        ? "Using ChatGPT plan"
+                        : "OpenRouter connected"
+                      : "Key saved for this session"}
+                  </span>
+                  <button
+                    disabled={pending}
+                    onClick={() =>
+                      disconnect(
+                        gpt
+                          ? "chatgpt"
+                          : account
+                            ? "openrouter"
+                            : "key-" + choice,
+                      )
+                    }
+                  >
+                    {account ? "Disconnect" : "Remove key"}
+                  </button>
+                </div>
+              ) : account ? (
+                <div className="sign-account">
+                  {gpt && !!status?.profiles.length && (
                     <label>
-                      Model
+                      ChatGPT account
                       <select
-                        aria-label="ChatGPT model"
-                        value={model}
-                        disabled={!catalog.length || pending}
-                        onChange={(e) => setModel(e.target.value)}
+                        value={profile}
+                        disabled={pending}
+                        onChange={(e) => setProfile(e.target.value)}
                       >
-                        {!catalog.length && (
-                          <option>
-                            {error ? "No models available" : "Loading models…"}
-                          </option>
-                        )}
-                        {catalog.map((m) => (
-                          <option key={m.id} value={m.id}>
-                            {m.name}
+                        {status.profiles.map((id, i) => (
+                          <option key={id} value={id}>
+                            Account {i + 1}
                           </option>
                         ))}
+                        <option value="">Add an account</option>
                       </select>
                     </label>
+                  )}
+                  {waiting ? (
+                    <div className="row">
+                      <LoaderCircle className="spin" size={16} /> Finish sign-in
+                      in your browser.
+                      <button onClick={() => disconnect("pending")}>
+                        Cancel
+                      </button>
+                    </div>
+                  ) : (
                     <button
-                      className="secondary"
-                      aria-label="Refresh models"
-                      disabled={pending}
-                      onClick={() => setReload((r) => r + 1)}
+                      className={gpt ? "gpt-login" : "secondary"}
+                      disabled={!status || busy}
+                      onClick={login}
                     >
-                      <RefreshCw size={16} />
+                      {gpt ? (
+                        "Continue with ChatGPT"
+                      ) : (
+                        <>
+                          Sign in with OpenRouter <ExternalLink size={15} />
+                        </>
+                      )}
                     </button>
-                  </div>
-                  <ManageUsage />
-                </>
-              )
-            ) : (
-              <label>
-                Model ID
-                <input
-                  maxLength={120}
-                  value={model}
-                  disabled={pending}
-                  onChange={(e) => setModel(e.target.value)}
-                  list={choice === "openrouter" ? "model-list" : undefined}
-                />
-              </label>
-            )}
-            {choice === "openrouter" && (
-              <datalist id="model-list">
-                {choices
-                  .filter((id) => id !== "openrouter")
-                  .map((id) => (
-                    <option key={id} value={providers[id].route} />
-                  ))}
-              </datalist>
-            )}
-            {error && (
-              <p role="alert" className="error">
-                {error}
-              </p>
-            )}
-            <div className="hub-apply">
-              <small>
-                {optional ? "Cloud drafts are optional. " : ""}Only approved
-                requests send project data.{" "}
-                {account
-                  ? "Sign-in lasts up to one hour."
-                  : "Key access is checked on your first request."}
-              </small>
-              <button
-                className="primary"
-                disabled={
-                  pending ||
-                  !status ||
-                  (account && !linked) ||
-                  !model.trim() ||
-                  (gpt && !catalog.some((m) => m.id === model)) ||
-                  !/^[a-zA-Z0-9._:/-]{1,120}$/.test(model.trim())
-                }
-                onClick={save}
-              >
-                {busy ? (
-                  <LoaderCircle className="spin" size={16} />
-                ) : (
-                  <Check size={16} />
-                )}
-                Use for cloud drafts
-              </button>
+                  )}
+                </div>
+              ) : (
+                <label>
+                  {current.vendor} API key
+                  <input
+                    key={choice}
+                    disabled={busy}
+                    type="password"
+                    autoComplete="off"
+                    placeholder="Paste your key"
+                    ref={field}
+                    maxLength={4096}
+                  />
+                </label>
+              )}
+              {welcome && gpt && linked && (
+                <div className="gpt-welcome" role="alert">
+                  <strong>You're using your ChatGPT plan</strong>
+                  <p>
+                    Eligible requests use your plan or credits. You can manage
+                    usage in ChatGPT settings.
+                  </p>
+                  <button
+                    className="secondary"
+                    onClick={() => {
+                      try {
+                        localStorage.setItem("vmerger.gptWelcome", "1");
+                      } catch {}
+                      setWelcome(false);
+                    }}
+                  >
+                    Got it
+                  </button>
+                </div>
+              )}
+              {gpt ? (
+                linked && (
+                  <>
+                    <div className="account-model">
+                      <label>
+                        Model
+                        <select
+                          aria-label="ChatGPT model"
+                          value={model}
+                          disabled={!catalog.length || pending}
+                          onChange={(e) => setModel(e.target.value)}
+                        >
+                          {!catalog.length && (
+                            <option>
+                              {error
+                                ? "No models available"
+                                : "Loading models…"}
+                            </option>
+                          )}
+                          {catalog.map((m) => (
+                            <option key={m.id} value={m.id}>
+                              {m.name}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <button
+                        className="secondary"
+                        aria-label="Refresh models"
+                        disabled={pending}
+                        onClick={() => setReload((r) => r + 1)}
+                      >
+                        <RefreshCw size={16} />
+                      </button>
+                    </div>
+                    <ManageUsage />
+                  </>
+                )
+              ) : (
+                <label>
+                  Model ID
+                  <input
+                    maxLength={120}
+                    value={model}
+                    disabled={pending}
+                    onChange={(e) => setModel(e.target.value)}
+                    list={choice === "openrouter" ? "model-list" : undefined}
+                  />
+                </label>
+              )}
+              {choice === "openrouter" && (
+                <datalist id="model-list">
+                  {choices
+                    .filter((id) => id !== "openrouter")
+                    .map((id) => (
+                      <option key={id} value={providers[id].route} />
+                    ))}
+                </datalist>
+              )}
+              {error && (
+                <p role="alert" className="error">
+                  {error}
+                </p>
+              )}
+              <div className="hub-apply">
+                <small>
+                  {optional ? "Cloud drafts are optional. " : ""}Only approved
+                  requests send project data.{" "}
+                  {account
+                    ? "Sign-in lasts up to one hour."
+                    : "Key access is checked on your first request."}
+                </small>
+                <button
+                  className="primary"
+                  disabled={
+                    pending ||
+                    !status ||
+                    (account && !linked) ||
+                    !model.trim() ||
+                    (gpt && !catalog.some((m) => m.id === model)) ||
+                    !/^[a-zA-Z0-9._:/-]{1,120}$/.test(model.trim())
+                  }
+                  onClick={save}
+                >
+                  {busy ? (
+                    <LoaderCircle className="spin" size={16} />
+                  ) : (
+                    <Check size={16} />
+                  )}
+                  Use for cloud drafts
+                </button>
+              </div>
             </div>
-          </div>
+          )}
         </div>
         <footer>
           <span>

@@ -221,6 +221,7 @@ class Supervisor:
             if value is not None and key not in {
                 "EDIT_MODE",
                 "VMERGER_RUN_DIR",
+                "VMERGER_DESKTOP_MODELS",
                 "VMERGER_ENV_FILE",
                 "PATH",
                 "PYTHONPATH",
@@ -445,6 +446,8 @@ class Supervisor:
         for port in ports:
             free_port(port)
         self.run.mkdir(parents=True)
+        if not native_only and self.mode == "local_edit":
+            self.env["VMERGER_DESKTOP_MODELS"] = "1"
         (self.run / "scratch").mkdir()
         self.report("PostgreSQL", "Starting")
         self.start_database()

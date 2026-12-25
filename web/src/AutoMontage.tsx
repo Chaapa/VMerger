@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ChevronDown,
   Clapperboard,
@@ -149,6 +149,7 @@ export function AutoMontage({
   const [hd, setHD] = useState(previous?.full_hd ?? true);
   const [phone, setPhone] = useState(previous?.phone_copy ?? true);
   const [useAI, setAI] = useState(device);
+  useEffect(() => setAI(device), [device]);
   const [model, setModel] = useState(
     xlModel && previous?.model === "8b"
       ? "8b"
@@ -662,7 +663,7 @@ export function AutoMontage({
               maxLength={device ? 400 : 4000}
               placeholder={
                 device
-                  ? "Оставь смешные диалоги и реакции друзей"
+                  ? "Keep the funny dialogue and my friends’ reactions"
                   : "Keep the whole joke and the reaction afterwards"
               }
               value={brief}

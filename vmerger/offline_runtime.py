@@ -24,7 +24,7 @@ QWEN_XL = "Qwen3VL-8B-Instruct-Q4_K_M.gguf"
 VISION_XL = "mmproj-Qwen3VL-8B-Instruct-Q8_0.gguf"
 ASR = "whisper/whisper-cli.exe"
 SERVER = "cuda/llama-server.exe"
-MISSING = "Run Install local AI.cmd to restore Whisper and Qwen, then restart VMerger."
+MISSING = "Install Whisper and Qwen in AI models → On this PC."
 
 
 def ready(folder: Path) -> bool:

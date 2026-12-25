@@ -37,7 +37,7 @@ def claim(queues=("io", "ai", "render")):
             (
                 list(queues),
                 settings().uses_providers,
-                settings().edit_mode == "on_device",
+                settings().on_device,
                 str(uuid4()),
                 settings().lease_seconds,
             ),
@@ -50,7 +50,7 @@ def busy(conn, project_id):
         """SELECT 1 FROM jobs WHERE project_id=%s AND status IN ('queued','running')
         AND (kind='render_version' OR (kind='build_project' AND input->>'local_montage'='true') OR %s)
         AND (%s OR input->>'on_device' IS DISTINCT FROM 'true')""",
-        (project_id, settings().uses_providers, settings().edit_mode == "on_device"),
+        (project_id, settings().uses_providers, settings().on_device),
     ).fetchone()
 
 

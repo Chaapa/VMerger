@@ -406,7 +406,7 @@ def render_film(plan: StoryPlan, paths: dict, assets: dict, directory: Path, pro
     samples = frames * RATE // fps
     audition = None
     control = None
-    if plan.montage.mastered and plan.montage.full_review and settings().edit_mode == "on_device":
+    if plan.montage.mastered and plan.montage.full_review and settings().on_device:
         folder = settings().local_models_dir.resolve()
         if offline_runtime.ready(folder):
             audition = dialogue.prepare(plan, location, folder, progress)
@@ -532,7 +532,7 @@ def render_film(plan: StoryPlan, paths: dict, assets: dict, directory: Path, pro
     listen = []
     if audition is not None:
         listen = dialogue.review(plan, *audition, folder, output, samples, control, encode, progress)
-    elif playlist and plan.montage.mastered and settings().edit_mode == "on_device":
+    elif playlist and plan.montage.mastered and settings().on_device:
         folder = settings().local_models_dir.resolve()
         if offline_runtime.ready(folder):
             checked, missed = mix_review.listen(plan, output, frames / fps, folder, progress)
@@ -551,7 +551,7 @@ def render_film(plan: StoryPlan, paths: dict, assets: dict, directory: Path, pro
             (directory / "mix-review.txt").write_text(
                 f"Whisper checked {checked} excerpts. Lowered music in {replaced}.", encoding="ascii"
             )
-    if plan.montage.story_mode != "classic" and settings().edit_mode == "on_device":
+    if plan.montage.story_mode != "classic" and settings().on_device:
 
         def redo(index, target, issue):
             _part(target=target, pcm=pcm, repair=issue, **recipes[index])

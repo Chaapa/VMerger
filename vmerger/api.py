@@ -32,6 +32,7 @@ from .contracts import (
 )
 from .db import connect, enqueue, jsonb
 from .edits import Conflict, Cut, commit_plan
+from .local_models import models as local_models
 from .pipeline import assets_for
 from .providers import ProviderRouter
 
@@ -213,12 +214,27 @@ def suggest_cut(project_id: UUID, body: drafts.RequestDraft, request: Request, u
     return drafts.build(body, assets_for(project_id), accounts.credential(request, body))
 
 
+class LocalModelAction(StrictModel):
+    action: Literal["install", "cancel", "enable", "disable"]
+
+
+@app.get("/api/local-models")
+def local_status(user=Depends(owner)):
+    return local_models.request()
+
+
+@app.post("/api/local-models")
+def manage_local_models(body: LocalModelAction, user=Depends(owner)):
+    return local_models.request(body.action)
+
+
 @app.get("/api/config")
 def config(request: Request, user=Depends(owner)):
-    collection = musicbank.available() if settings().edit_mode == "on_device" else []
+    collection = musicbank.available() if settings().on_device else []
     return {
         **public_status(),
-        "edit_mode": settings().edit_mode,
+        "edit_mode": "on_device" if settings().on_device else settings().edit_mode,
+        "desktop_models": settings().desktop_run is not None,
         "cloud_optional": accounts.optional(),
         "cloud_enabled": cloud_allowed(request),
         "max_output_seconds": settings().max_output_seconds,
@@ -646,8 +662,8 @@ def message(project_id: UUID, body: ChatMessage, user=Depends(owner)):
         raise HTTPException(422, "Choose one montage engine.")
     if local and not body.montage:
         raise HTTPException(422, "Choose an editing style for local montage.")
-    if body.on_device and (settings().edit_mode != "on_device" or not public_status()["ai_available"]):
-        raise HTTPException(409, "Start VMerger in Whisper + Qwen mode with the local models installed.")
+    if body.on_device and (not settings().on_device or not public_status()["ai_available"]):
+        raise HTTPException(409, "Open AI models → On this PC to set up Whisper and Qwen.")
     if body.on_device and body.montage.model == "4b" and not public_status().get("qwen_4b"):
         raise HTTPException(409, "Run Install local AI 4B.cmd first or select Qwen 2B.")
     if body.on_device and body.montage.model == "8b" and not public_status().get("qwen_8b"):

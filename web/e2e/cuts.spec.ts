@@ -101,6 +101,19 @@ test("Whisper + Qwen selects on-device montage for new uploads", async ({
     !process.env.TEST_ON_DEVICE,
     "Requires the optional local model installation",
   );
+  const config = await (await page.request.get("/api/config")).json();
+  if (config.desktop_models && config.edit_mode === "local_edit") {
+    const button = (name: string) =>
+      page.getByRole("button", { name, exact: true });
+    await button("AI models").click();
+    await button("On this PC").click();
+    await button("Use for auto montage").click();
+    await expect(button("Turn off on-device AI")).toBeEnabled();
+    await button("Close AI models").click();
+    await expect(
+      page.getByText("Whisper + Qwen", { exact: true }).first(),
+    ).toBeVisible();
+  }
   await page
     .getByRole("button", { name: "New project", exact: true })
     .last()

@@ -59,16 +59,13 @@ def test_modes_stages_routing_and_details(window, tmp_path, scale):
     view = LauncherView(window, tmp_path, launcher.MODES, native.COMPONENTS, Mock(), Mock(), Mock())
     view.show("Stopped")
     assert view.mode.get() == "Local edit"
-    assert view.chooser.winfo_manager()
-    view._select("Cloud drafts")
-    assert view.mode.get() == "Cloud drafts" and "account" in view.description["text"]
-    view._select("Local edit")
+    assert "without AI" in view.description["text"]
     assert view.mode_button.winfo_manager()
     assert not view.details.winfo_manager() and not view.signin.winfo_manager()
     view.menu.invoke(2)
     assert view.mode.get() == "Cloud AI" and "fees" in view.description["text"]
-    view.menu.invoke(3)
-    assert view.mode.get() == "Whisper + Qwen" and "No API key" in view.description["text"]
+    view.menu.invoke(1)
+    assert view.mode.get() == "Local AI" and "server" in view.description["text"]
     view.menu.invoke(0)
     view.show("Starting")
     view.report("Storage", "Starting")
@@ -84,7 +81,7 @@ def test_modes_stages_routing_and_details(window, tmp_path, scale):
     assert window.winfo_reqwidth() == round(448 * scale)
     assert not view.details.winfo_manager() and view.signin.winfo_manager()
     assert view.primary["text"] == "Open editor"
-    assert not view.chooser.winfo_manager() and view.models.winfo_manager()
+    assert view.models.winfo_manager()
     view.toggle.invoke()
     window.update_idletasks()
     assert view.details.winfo_manager() and view.signin.winfo_manager()
@@ -168,14 +165,9 @@ def test_launcher_session(window, tmp_path, monkeypatch):
 
     def exercise():
         view = views[0]
-        view.menu.invoke(2)
-        view.primary.invoke()
-        wait_for("Stopped")
-        messagebox.askokcancel.assert_called_once()
-        opened.assert_not_called()
-        view.menu.invoke(0)
-        view.primary.invoke()
         wait_for("Ready")
+        messagebox.askokcancel.assert_not_called()
+        assert view.mode.get() == "Local edit"
         clipboard.assert_not_called()
         from vmerger import desktop
 
@@ -203,6 +195,10 @@ def test_launcher_session(window, tmp_path, monkeypatch):
         view.stop.invoke()
         wait_for("Stopped")
         assert stops == [True] and not view.signin.winfo_manager()
+        view.menu.invoke(2)
+        view.primary.invoke()
+        wait_for("Stopped")
+        messagebox.askokcancel.assert_called_once()
         assert "test-key-only" not in (tmp_path / "launcher.log").read_text(encoding="utf-8")
 
     monkeypatch.setattr(native, "Supervisor", ServiceStub)

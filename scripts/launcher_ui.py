@@ -15,16 +15,9 @@ SOFT = "#f3f8f5"
 RED = "#a53b2e"
 CONTROLS = "play open copy check down up folder stop menu log retry back".split()
 DESCRIPTIONS = {
-    "Local edit": "Trim clips and make automatic cuts on this PC.",
-    "Cloud drafts": "Choose an account or API key. You approve each request.",
-    "Whisper + Qwen": "Auto montage on this PC. No API key needed.",
+    "Local edit": "Edit without AI. You can add models anytime in the editor.",
     "Local AI": "Use your own local AI server.",
     "Cloud AI": "Providers may receive your media and charge fees.",
-}
-OPTIONS = {
-    "Local edit": ("Edit locally", "Trim, arrange and export without AI."),
-    "Whisper + Qwen": ("On-device AI", "Whisper + Qwen on this PC. No API key needed."),
-    "Cloud drafts": ("Cloud models", "GPT, Claude, Gemini and more. Sign in or use a key."),
 }
 BADGES = {
     "Stopped": ("#58655f", "#eef1ef"),
@@ -112,13 +105,11 @@ class LauncherView:
         body.pack(fill="x", padx=p(24), pady=(p(20), p(16)))
         header = tk.Frame(body, bg=PAPER)
         header.pack(fill="x")
-        self.eyebrow = self._label(header, "Editing mode", 21, INK, True)
+        self.eyebrow = self._label(header, "Editor stopped", 21, INK, True)
         self.mode_button = self._button(header, "Advanced", "Link", "down", self._menu, compound="right")
         self.menu = tk.Menu(root, tearoff=False, font=self.font(14))
         choices = {
             "Local edit": "Local edit     ·     No models",
-            "Whisper + Qwen": "Whisper + Qwen     ·     On this PC",
-            "Cloud drafts": "Cloud drafts     ·     GPT, Claude, Gemini and more",
             "Local AI": "Local AI     ·     Custom server",
             "Cloud AI": "Cloud AI     ·     Configured providers",
         }
@@ -126,11 +117,8 @@ class LauncherView:
             self.menu.add_radiobutton(
                 label=choices[mode], value=mode, variable=self.mode, command=self._change_mode
             )
-        self.mode_label = self._label(header, "", 22, INK, True, textvariable=self.mode)
+        self.mode_label = self._label(header, "", 22, INK, True)
         self.badge = ttk.Label(header, anchor="center", font=self.font(13, True), compound="left")
-        self.chooser = tk.Frame(body, bg=PAPER)
-        self.tiles = {}
-        self._options()
         self.description = self._label(body, "", 14, wraplength=self.body_width, justify="left")
         self.description.pack(fill="x", pady=(p(3), p(16)))
         self.primary = self._button(body, "Start editing", "Primary", "play", launch)
@@ -281,86 +269,6 @@ class LauncherView:
             p(65), p(53), anchor="w", text="VMerger", font=self.font(28, True), fill=PAPER
         )
 
-    def _options(self):
-        p = self.px
-        for key in OPTIONS:
-            tile = tk.Canvas(
-                self.chooser,
-                width=self.body_width,
-                height=p(62),
-                bd=0,
-                highlightthickness=0,
-                bg=PAPER,
-                cursor="hand2",
-                takefocus=True,
-            )
-            tile.pack(fill="x", pady=(0, p(6)))
-            self.tiles[key] = tile
-            for event in ("<Button-1>", "<space>", "<Return>"):
-                tile.bind(event, lambda _, name=key: self._select(name))
-            for event in ("<FocusIn>", "<FocusOut>", "<Enter>", "<Leave>"):
-                tile.bind(event, lambda _: self._paint())
-
-    def _select(self, key):
-        self.mode.set(key)
-        self._change_mode()
-        return "break"
-
-    def _paint(self):
-        p = self.px
-        for name, canvas in self.tiles.items():
-            canvas.delete("all")
-            active = self.mode.get() == name
-            focused = self.root.focus_get() == canvas
-            hovered = canvas.winfo_containing(*canvas.winfo_pointerxy()) == canvas
-            stroke = "#329c71" if focused else GREEN if active else "#88ac9c" if hovered else "#dce6e0"
-            color = "#eaf6ef" if active else SOFT if hovered else PAPER
-            w, h, r = self.body_width - p(2), p(60), p(14)
-            canvas.create_polygon(
-                p(2),
-                r,
-                p(2),
-                p(2),
-                r,
-                p(2),
-                w - r,
-                p(2),
-                w,
-                p(2),
-                w,
-                r,
-                w,
-                h - r,
-                w,
-                h,
-                w - r,
-                h,
-                r,
-                h,
-                p(2),
-                h,
-                p(2),
-                h - r,
-                smooth=True,
-                fill=color,
-                outline=stroke,
-                width=max(1, p(2) if focused else p(1)),
-            )
-            canvas.create_oval(
-                p(16),
-                p(23),
-                p(32),
-                p(39),
-                outline=GREEN if active else "#98a9a0",
-                width=max(1, p(1.5)),
-                fill=PAPER,
-            )
-            if active:
-                canvas.create_oval(p(20), p(27), p(28), p(35), outline=GREEN, fill=GREEN)
-            title, detail = OPTIONS[name]
-            canvas.create_text(p(46), p(20), anchor="w", font=self.font(15, True), fill=INK, text=title)
-            canvas.create_text(p(46), p(41), anchor="w", font=self.font(13), fill=MUTED, text=detail)
-
     def _enter(self, event):
         if isinstance(event.widget, ttk.Button):
             event.widget.invoke()
@@ -373,11 +281,7 @@ class LauncherView:
         self.menu.tk_popup(button.winfo_rootx(), button.winfo_rooty() + button.winfo_height())
 
     def _change_mode(self):
-        if self.state == "Needs attention":
-            self.expanded = False
-            self.show("Stopped")
-        else:
-            self.show("Stopped")
+        self.show("Stopped")
 
     def _describe(self):
         self.description.configure(text=DESCRIPTIONS[self.mode.get()], fg=MUTED)
@@ -390,7 +294,6 @@ class LauncherView:
         self.toggle.configure(image=self.images["up" if self.expanded else "down"])
         self.signin.pack_forget()
         self.secondary.pack_forget()
-        self.chooser.pack_forget()
         self.recovery.pack_forget()
         self.details.pack_forget()
         self.folder.pack_forget()
@@ -403,9 +306,6 @@ class LauncherView:
             self.signin.pack(side="left", fill="x", expand=True, padx=(self.px(4), 0))
             if self.expanded:
                 self.recovery.pack(fill="x", padx=self.px(14), pady=(0, self.px(6)))
-        if self.state == "Stopped" and not self.expanded:
-            self.chooser.pack(fill="x", before=self.primary, pady=(self.px(12), self.px(10)))
-            self._paint()
         if (self.compact or self.state == "Needs attention") and self.expanded:
             self.banner.pack_forget()
         elif not self.banner.winfo_manager():
@@ -467,10 +367,14 @@ class LauncherView:
         self.eyebrow.pack_forget()
         self.description.pack_forget()
         if idle:
-            self.eyebrow.configure(text="Editing mode" if self.mode.get() in OPTIONS else self.mode.get())
+            title = "Editor stopped" if self.mode.get() == "Local edit" else self.mode.get()
+            self.eyebrow.configure(text="Could not start" if failed else title)
             self.eyebrow.pack(side="left")
             self.mode_button.pack(side="right")
         else:
+            self.mode_label.configure(
+                text="Video editor" if self.mode.get() == "Local edit" else self.mode.get()
+            )
             self.mode_label.pack(side="left", ipady=p(3))
             self.badge.pack(side="right")
         self.stop.pack_forget()
@@ -479,10 +383,11 @@ class LauncherView:
         self.progress.pack_forget()
         self.primary.pack_forget()
         self._describe()
+        if ready and self.mode.get() == "Local edit" and not message:
+            message = "Use AI models in the editor to add Whisper and Qwen or connect a cloud service."
         if message:
             self.description.configure(text=message, fg=RED if failed else MUTED)
-        if message or state != "Stopped" or self.mode.get() not in OPTIONS:
-            self.description.pack(fill="x", pady=(p(5), p(16)))
+        self.description.pack(fill="x", pady=(p(5), p(16)))
         if ready or idle:
             text, icon = ("Open editor", "play") if ready else ("Start editing", "play")
             if failed:

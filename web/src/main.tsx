@@ -307,6 +307,7 @@ function App() {
     edit_mode: "local_edit",
     cloud_enabled: false,
     cloud_optional: false,
+    desktop_models: false,
     max_output_seconds: 900,
     max_clips: 300,
     saved_songs: [] as SavedSong[],
@@ -741,6 +742,11 @@ function App() {
         {modelsOpen && canChoose && (
           <ModelHub
             mode={modeName}
+            refreshDesktop={
+              config.desktop_models
+                ? async () => setConfig(await api<typeof config>("/config"))
+                : undefined
+            }
             optional={config.cloud_optional}
             route={route}
             onChange={changeRoute}
@@ -848,7 +854,12 @@ function App() {
                 </div>
               )}
               {canChoose && (
-                <ModelCard route={route} open={openModels} mode={modeName} />
+                <ModelCard
+                  route={route}
+                  open={openModels}
+                  mode={modeName}
+                  desktop={config.desktop_models}
+                />
               )}
             </div>
             <div className="section-heading">
@@ -941,8 +952,7 @@ function App() {
             />
             {device && !config.ai_available && (
               <div className="notice" role="alert">
-                Stop VMerger and run Install local AI.cmd to restore Whisper and
-                Qwen.
+                Open AI models → On this PC to set up Whisper and Qwen.
               </div>
             )}
             {!local && !device && !config.ai_available && (
