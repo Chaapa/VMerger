@@ -1,6 +1,6 @@
 {
   "name": "vmerger-web",
-  "version": "5.5.1-rc.1",
+  "version": "5.5.1-rc.2",
   "license": "MIT",
   "private": true,
   "type": "module",

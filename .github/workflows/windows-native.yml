@@ -1,5 +1,8 @@
 name: Check portable Windows build
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
 permissions:
   contents: read
 jobs:
@@ -15,8 +18,11 @@ jobs:
         with:
           node-version: "22"
       - run: npm install -g pnpm@11.25.0
-      - run: python -I -m pip --isolated install --only-binary=:all: --require-hashes -r requirements-windows.lock
-      - run: python -m pytest -q tests/test_launcher_ui.py
+      - name: Install pinned Windows wheels
+        run: >-
+          python -I -m pip --isolated install --only-binary=:all:
+          --require-hashes -r requirements-windows.lock
+      - run: python -m pytest -q tests/test_launcher_ui.py tests/test_launcher.py tests/test_desktop.py tests/test_source_archive.py
       - name: Set up a fresh source checkout and verify startup
         run: python -B -m scripts.launcher --smoke --install
       - run: python scripts/build_windows.py
