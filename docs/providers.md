@@ -2,7 +2,7 @@
 
 ## Cloud drafts
 
-Choose **AI models** from the editor header, or **Choose model** on the home screen. Local editing and Whisper + Qwen remain available. On Windows, **Cloud models** opens the picker at startup. The macOS and Linux launchers also accept `--cloud-drafts`. Automated analysis is a separate advanced mode.
+Choose **AI models** from the editor header, or **Choose model** on the home screen. Local editing and Whisper + Qwen remain available. On Windows, choose **On this PC** for [optional local models](first-run.md#add-local-ai-on-windows) or choose a cloud provider directly. The macOS and Linux launchers also accept `--cloud-drafts`. Automated analysis is a separate advanced mode.
 
 | Connection | What to select | Usage |
 |---|---|---|
@@ -28,7 +28,7 @@ Direct keys and OAuth credentials live in local API memory for up to an hour. **
 
 ## Advanced routes
 
-Set the same EDIT_MODE for API and worker. The desktop launcher overrides the environment for a single session. It starts with Local edit selected each time.
+Set the same `EDIT_MODE` for the API and worker. On Windows, **Start VMerger.cmd** starts in **Local edit**. Switch on-device AI on or off inside the editor. Use **Stop → Advanced** in the launcher for preconfigured servers. [Choose a launch method](first-run.md#2-choose-one-launch-method).
 
 - local_edit defers automatic analysis, planning and embedding jobs. On loopback, the user can enable cloud drafts separately for one browser session. Existing originals can be cut immediately.
 - local_ai requires OpenAI-compatible routes on 127.0.0.1 or [::1], including fallbacks. Use numeric addresses. External proxies and redirects are disabled on compatible requests. A local server can still be configured to forward requests elsewhere. Check its configuration.
@@ -136,12 +136,16 @@ The current database supports `vector(768)`. Other dimensions require a schema/i
 
 Offline tests exercise mixed endpoints and role models, schema errors, refusals, truncated answers, embedding indexes/dimensions/prefixes, HTTP failures and secret-free audits. Integration tests use real PostgreSQL, S3 and FFmpeg for profile switching, reindex deduplication, old-profile preservation and JPEG extraction. API transports are fixtures, not paid network calls.
 
+The compatible wire formats follow the official [Chat Completions reference](https://developers.openai.com/api/reference/python/resources/chat/subresources/completions/methods/create) and [Embeddings reference](https://developers.openai.com/api/reference/resources/embeddings/methods/create). Compatibility of a particular third-party endpoint must be checked against its own implementation.
+
 ## Music search
+
+In **Sources → Add music**, enter a style such as `trap` or `jazz`. Open the track’s source page and check the recording, license and credit requirements. If you have permission to use the file, **I checked the rights · Fill note** copies the reference into the rights field. Confirm that it matches your file, import the audio and select it on the timeline. Include the required credit in your video or description.
+
+To search from the repository root, run `python -m vmerger.music_search "jazz"` from the project environment. Append `--online` to query external catalogs by genre.
 
 The music role can return one supported `search_style` when no licensed asset fits. The worker looks up the first requested style once per planning job and lists up to three suggestions in chat. The render proceeds with the project's validated asset IDs. A search result never grants an asset ID or changes the license state.
 
 By default, the worker uses a short list of Jamendo and [NiftyShelf](https://niftyshelf.com/license/) references. For automatic online discovery, set `MUSIC_SEARCH_ONLINE=true` in the worker environment and restart in `cloud_ai` mode. Workers in local modes never perform network searches. A user can explicitly run a one-time **Search online** from **Sources → Add music** in any mode.
 
 The authenticated `POST /api/music/search` accepts a style and optional boolean `online` (default false). The backend maps the input to a fixed tag before querying [Openverse audio](https://api.openverse.org/v1/) and the [ccMixter Query API](https://ccmixter.org/query-api). Provider errors are reported separately and leave local matches available. Results link to track pages for review. Online matches are limited to records labeled CC BY or CC0 and lasting 30 seconds to 30 minutes. Some may be stems or vocals. Check the original source for current rights, samples and credits before import. NiftyShelf picks use the provider's own terms.
-
-The compatible wire formats follow the official [Chat Completions reference](https://developers.openai.com/api/reference/python/resources/chat/subresources/completions/methods/create) and [Embeddings reference](https://developers.openai.com/api/reference/resources/embeddings/methods/create). Compatibility of a particular third-party endpoint must be checked against its own implementation.

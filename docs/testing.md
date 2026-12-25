@@ -4,7 +4,7 @@ The test suite separates deterministic provider fixtures from real service integ
 
 ## Fast checks
 
-From a Python 3.12 virtual environment:
+Use Python 3.12 in a virtual environment. For the editor tests, CI uses Node.js 22 and pnpm 11.25.0. Run the commands from the repository root.
 
 ```sh
 python -m pip install -r requirements.lock
@@ -32,7 +32,7 @@ The browser scenario in `web/e2e/cuts.spec.ts` selects three styles, makes a nin
 
 ## Service integration
 
-Start PostgreSQL, S3 and the application with [Docker](../README.md#run-locally) or the [native Windows setup](local-setup.md). For a host-side test runner, the disposable Compose override exposes PostgreSQL and S3 on loopback:
+Use a separate checkout with [Docker](first-run.md#docker-on-windows-macos-or-linux) or the [native Windows setup](local-setup.md). Stop any other instance first. For tests running on the host, the following Compose override exposes PostgreSQL and S3 on loopback.
 
 ```sh
 python scripts/configure.py
@@ -63,9 +63,11 @@ pnpm --dir web exec playwright install chromium
 pnpm --dir web exec playwright test
 ```
 
-The suite uses an isolated server, worker and workspace. The smoke case checks authentication, metrics, themes and mobile layout. The two editing cases exercise the sample and three generated sources with mixed orientations, including silence. Both play and download V1 and V2. Set PLAYWRIGHT_CHANNEL=chrome on Windows and use one worker to avoid file contention. The upload case needs FFmpeg on PATH or in FFMPEG_BIN. Set RECORD_SAMPLE=1 to retain the sample screen capture locally. Avoid recordings on personal projects.
+The suite creates projects in the running workspace. Use an isolated test instance. The smoke case checks authentication, metrics, themes and mobile layout. The editing cases exercise the sample and three generated sources with mixed orientations, including silence. Both play and download V1 and V2. The [model picker tests](../web/e2e/models.spec.ts) simulate provider sign-in. They do not verify a live subscription or billing. On Windows set `PLAYWRIGHT_CHANNEL=chrome` and use one worker to avoid file contention. The upload case needs FFmpeg on `PATH` or in `FFMPEG_BIN`. Set `RECORD_SAMPLE=1` to retain the sample screen capture locally. Avoid recordings on personal projects.
 
 ## Windows archive
+
+[Windows validation results](windows-validation.md) cover historical portable builds. The [GitHub download](first-run.md) is a source checkout.
 
 Run the [native packaging and verification commands](local-setup.md). The ZIP check uses its own fresh database, bucket, credentials and data directory. It exercises restart, forced worker loss, cancellation and port ownership. The Python suite checks reused PID metadata, low disk space, interrupted downloads, scoped edits, stale parents and permission checks. The ZIP test result is a machine-local report, separate from the Python coverage data.
 
@@ -77,9 +79,9 @@ The [Verify workflow](../.github/workflows/ci.yml) builds the Linux Compose stac
 
 The workflow enforces at least 85% combined coverage. [`check_coverage.py`](../scripts/check_coverage.py) separately enforces 80% statement / 75% branch coverage overall and 90% statement / 80% branch coverage for contracts and jobs. These are different measures; a single combined percentage does not establish either component.
 
-## Historical validation
+## Verification history
 
-The [report recorded at d0f337d](https://github.com/Chaapa/VMerger/blob/d0f337da1c82bde9c5d5444b262b19521953608f/docs/local-validation.md), dated October 24, 2026, lists 74 passing Python tests including integrations, 93.74% statement coverage, 84.67% branch coverage, three passing frontend tests and one passing Chrome smoke test. It used native PostgreSQL, SeaweedFS and FFmpeg on Windows. These are historical results, not a fresh run of the current revision; consult the [commit's CI run](https://github.com/Chaapa/VMerger/actions/workflows/ci.yml) for current status.
+[Current checks on main](https://github.com/Chaapa/VMerger/actions/workflows/ci.yml) report tests and coverage per commit. The [earlier Windows report](https://github.com/Chaapa/VMerger/blob/d0f337da1c82bde9c5d5444b262b19521953608f/docs/local-validation.md) documents the original native integration setup.
 
 ## Evaluation still needed
 

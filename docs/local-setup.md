@@ -2,7 +2,7 @@
 
 ## Portable application
 
-See the [Windows guide](../README-Windows.md) for the private ZIP, data, backups, updates and troubleshooting. Open **Start VMerger.cmd**, select **Edit locally** and press **Start editing**. **Open editor** launches a separate window when possible. **Open in browser** launches a tab. Both sign you in automatically. **Service details** shows each component, the data folder and the launch log. The portable build includes the runtime and defaults to `%LOCALAPPDATA%\VMerger`. A second launch signals the existing manager for that data directory. See the [desktop guide](desktop.md) for macOS and Linux.
+See the [Windows guide](../README-Windows.md) for the private ZIP, data, backups, updates and troubleshooting. Double-click **Start VMerger.cmd**. The editor opens in **Local edit**. You can [download local models](first-run.md#add-local-ai-on-windows) later in the editor. **Open editor** launches a separate window when possible. **Open in browser** launches a tab. Both sign you in automatically. **Service details** shows each component, the data folder and the launch log. The portable build includes the runtime and defaults to `%LOCALAPPDATA%\VMerger`. A second launch signals the existing manager for that data directory. See the [desktop guide](desktop.md) for macOS and Linux.
 
 ## Source checkout
 

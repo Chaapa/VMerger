@@ -1,5 +1,7 @@
 # Windows validation
 
+The following measurements and launcher screenshots describe earlier portable test archives. For the current source checkout use the [first-run guide](first-run.md). The editor now starts in **Local edit** with optional model setup inside **AI models**.
+
 ## Studio 5.3 · 21 December 2026
 
 The private Windows x64 archive contains 8,607 files. It takes 215,381,372 bytes compressed and 568,197,179 bytes extracted. SHA-256 is `ba1fade00b417b5a3567d39a158ab39d44605c8962526a2f71e44d6cf5590c5b`. The build reused a verified runtime and external tools after matching dependency pins. The application, experiment tools and compiled frontend were checked against the current working tree. Personal recordings and model weights are excluded.

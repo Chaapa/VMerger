@@ -4,7 +4,11 @@ The Windows launcher and the Compose launcher use the same React editor and loca
 
 ## Windows 11 x64
 
-Open **Start VMerger.cmd**. Select **Edit locally**, **On-device AI** or **Cloud models** and press **Start editing**. The launcher minimizes once it opens the editor. Restore it from the taskbar for **Open editor**, **AI models** or **Open in browser**. Change the draft model directly inside the editor. To change the local processing or automated analysis mode, select **Stop**, wait for the active job to finish, then choose another mode.
+Open **Start VMerger.cmd**. VMerger starts in **Local edit** and signs you in. The launcher minimizes once it opens the editor. Restore it from the taskbar for **Open editor**, **AI models**, **Open in browser** or **Stop**.
+
+In the editor, open **AI models → On this PC** to [install Whisper and Qwen](first-run.md#add-local-ai-on-windows) and enable them for the current session. You can keep editing while the download runs. Finish any active render before switching modes. Choose a provider in the same panel for cloud drafts.
+
+For a custom model server or automated cloud analysis, use **Stop → Advanced** in the launcher. Choose the configured mode and click **Start editing**. These modes require [provider configuration](providers.md#advanced-routes).
 
 The portable test build includes the runtime. Building from [source](local-setup.md#source-checkout) requires development tools. The optional Whisper, Qwen and audio pack installers currently target Windows. Use the same data folder for every mode.
 

@@ -1,8 +1,8 @@
-# Seoul & Jeju · A 24-second edit
+# Example edit · Seoul & Jeju in 24 seconds
 
 **[Watch the English walkthrough](demo/seoul-jeju-en.mp4?raw=true)** · 1:24 · MP4 · 1080p60
 
-The brief was simple. Keep the sea, the palace and a sunset over Seoul. The first automatic cut missed the coast. I wanted to fix that omission and keep the opening exactly as it was.
+I gave VMerger ten clips from a trip to Korea and asked for a 24-second film with the sea, the palace and a sunset over Seoul. The first cut missed the coast. In the demo I lock the first five seconds, replace two shots and compare the two exports.
 
 ## The recording
 

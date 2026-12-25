@@ -1,14 +1,20 @@
 # Deploying on your server or NAS
 
-The alpha supports one owner. The server needs Docker Compose; processing can move from the NAS to a separate CPU host. PostgreSQL keeps data on its host's local disk, while SeaweedFS stores media on server/NAS storage. A successful local run does not verify a particular NAS model.
+VMerger supports one owner. The server needs Docker Compose. PostgreSQL keeps its database on local disk, while SeaweedFS can use server or NAS storage. For an editor on your own computer, follow the [desktop setup guide](first-run.md).
 
 ## First launch
 
-1. Clone the repository and run `python3 scripts/configure.py`.
-2. Set `MEDIA_ROOT=/srv/vmerger/media` in `.env` and add credentials for routes selected in `config/ai.toml`. Hosted APIs and self-hosted LLMs are supported. Store secrets in a password manager. MEDIA_ROOT must exist and be accessible to SeaweedFS.
-3. Run `docker compose config --quiet`, then `docker compose up --build -d`.
-4. Check `docker compose ps`, `curl -f http://127.0.0.1:8000/readyz`, and sign in with APP_TOKEN.
-5. For SSH access without exposing the application port: `ssh -L 8000:127.0.0.1:8000 user@server`.
+From the repository root, run `python3 scripts/configure.py` to create the private configuration. To store media outside the checkout, set `MEDIA_ROOT` in `.env` to an existing directory accessible to SeaweedFS, such as `/srv/vmerger/media`. PostgreSQL uses a separate Docker volume. Local editing works without provider credentials.
+
+```sh
+docker compose config --quiet
+docker compose up --build -d api worker
+docker compose ps
+```
+
+Once `curl -f http://127.0.0.1:8000/readyz` succeeds, open `http://127.0.0.1:8000` and sign in with `APP_TOKEN` from the generated `.env`. For remote access through SSH, run `ssh -L 8000:127.0.0.1:8000 user@server` on your computer first.
+
+For optional analysis and chat, set `EDIT_MODE` to `local_ai` or `cloud_ai` in `.env`, choose routes in [`config/ai.toml`](../config/ai.toml) and supply the credentials referenced by those routes. In `cloud_ai`, new uploads can trigger billable inference automatically. Review [provider settings](providers.md#advanced-routes) before recreating the services with `docker compose up -d --force-recreate api worker`.
 
 Database, S3, filer and master do not publish host ports. API binds to loopback by default. Services trust one another within the Docker network; do not attach unrelated containers.
 
