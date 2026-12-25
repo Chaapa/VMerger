@@ -25,6 +25,8 @@ Stop any running VMerger instance before you start. Leave existing projects in t
 
 ### Windows 11 x64 without Docker
 
+Double-click **Start VMerger.cmd** with your normal Windows account. Running it as administrator can leave PostgreSQL unable to read temporary files during setup.
+
 Before you start, install both prerequisites.
 
 - [Python 3.12 for Windows, 64-bit](https://www.python.org/downloads/release/python-31210/) with **Tcl/Tk** and the **Python launcher** (`py`).

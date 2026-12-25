@@ -33,7 +33,7 @@ Choose one launch method. The first run downloads dependencies and builds the ap
 | [Windows with Docker](docs/first-run.md#docker-on-windows-macos-or-linux) | Python 3.10+ and Docker Compose | `py -3 scripts/desktop.py --build` |
 | [macOS or Linux](docs/first-run.md#docker-on-windows-macos-or-linux) | Python 3.10+ and Docker Compose | `python3 scripts/desktop.py --build` |
 
-**Start without AI.** VMerger signs you in locally and opens the editor. On Windows, you can [add Whisper and Qwen](docs/first-run.md#add-local-ai-on-windows) later from **AI models → On this PC**. The download is optional.
+**Start without AI.** VMerger signs you in locally and opens the editor. On Windows, start the app as a regular user. You can [add Whisper and Qwen](docs/first-run.md#add-local-ai-on-windows) later from **AI models → On this PC**. The download is optional.
 
 ### Try a protected edit
 

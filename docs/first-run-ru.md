@@ -23,6 +23,8 @@ cd VMerger-test
 
 ### Windows 11 x64 без Docker
 
+Запускай **Start VMerger.cmd** обычным двойным щелчком. При запуске от имени администратора PostgreSQL может потерять доступ к временным файлам во время установки.
+
 Нужны [Python 3.12 x64](https://www.python.org/downloads/release/python-31210/) с компонентами Tk и Python Launcher, а также [Visual Studio Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) с набором **Разработка классических приложений на C++** (Desktop development with C++). Он нужен для сборки pgvector. После установки этих программ оставь 4 ГБ свободного места для VMerger и дополнительное место для видео.
 
 Проверить Python и Tk можно в PowerShell.

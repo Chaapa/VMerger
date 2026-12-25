@@ -6,6 +6,7 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/windows-native.yml'
+      - '.github/windows-test.py'
       - 'scripts/*windows.py'
       - 'scripts/launcher*.py'
       - 'scripts/native.py'
@@ -42,49 +43,30 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           [IO.Compression.ZipFile]::ExtractToDirectory($archive, $source)
           "CHECKOUT=$source" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-      - name: Prepare pinned native tools for the hosted runner
+      - name: Exercise the Windows app as a standard user
         working-directory: ${{ env.CHECKOUT }}
         run: |
-          python -B -m scripts.bootstrap_windows
+          # The hosted runner is elevated. The app and its private temporary
+          # files must belong to the same user as the PostgreSQL subprocess.
+          $python = Join-Path $env:pythonLocation 'python.exe'
+          $test = Join-Path $env:CHECKOUT '.github\windows-test.py'
+          if ("$python$test" -match '\s') { throw 'Expected hosted runner paths without spaces.' }
+          runas.exe /trustlevel:0x20000 "$python -B $test"
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          # Extracted tools can retain the private ACL of Python's staging directory.
-          # initdb starts another copy without the runner's Administrators group.
-          $pg = Join-Path $env:CHECKOUT '.local\tools\postgres'
-          $identity = [Security.Principal.WindowsIdentity]::GetCurrent().Name
-          icacls.exe "$pg\pgsql\bin\initdb.exe"
-          icacls.exe $pg /grant "$($identity):(OI)(CI)RX" /T /Q
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          icacls.exe "$pg\pgsql\bin\initdb.exe"
-      - name: Set up a fresh source checkout and verify startup
-        working-directory: ${{ env.CHECKOUT }}
-        run: python -B -m scripts.launcher --smoke --install
-      - name: Build a portable copy
-        working-directory: ${{ env.CHECKOUT }}
-        run: python scripts/build_windows.py --reuse-web
-      - name: Test exports, restart, cancellation and recovery
-        working-directory: ${{ env.CHECKOUT }}
-        run: python scripts/test_windows.py dist/VMerger-Windows-x64.zip
+          $limit = (Get-Date).AddSeconds(60)
+          while (!(Test-Path -LiteralPath 'windows-test.log')) {
+            if ((Get-Date) -gt $limit) { throw 'Could not start the standard user test.' }
+            Start-Sleep -Seconds 1
+          }
+          $line = 0
+          do {
+            Start-Sleep -Seconds 4
+            $lines = @(Get-Content -LiteralPath 'windows-test.log' -Encoding utf8)
+            $lines | Select-Object -Skip $line
+            $line = $lines.Count
+          } until (Test-Path -LiteralPath 'windows-test.done')
+          Get-Content -LiteralPath 'windows-test.log' -Encoding utf8 | Select-Object -Skip $line
+          exit [int](Get-Content -Raw -LiteralPath 'windows-test.done')
       - name: Summarize locally measured checks
         working-directory: ${{ env.CHECKOUT }}
         run: Get-Content dist/VMerger-Windows-x64.report.json
-      - name: Diagnose Windows database initialization in a disposable directory
-        if: failure() && env.CHECKOUT != ''
-        working-directory: ${{ env.CHECKOUT }}
-        run: |
-          $pg = Join-Path $env:CHECKOUT '.local\tools\postgres\pgsql'
-          $init = Join-Path $pg 'bin\initdb.exe'
-          if (!(Test-Path -LiteralPath $init)) { exit 0 }
-          icacls.exe $init
-          icacls.exe (Join-Path $pg 'bin\libpq.dll')
-          $probe = New-Item -ItemType Directory -Path (Join-Path $env:CHECKOUT '.local\probe')
-          $file = Join-Path $probe 'password'
-          [IO.File]::WriteAllText($file, [guid]::NewGuid().ToString())
-          foreach ($tool in 'initdb','postgres','pg_ctl') {
-            & (Join-Path $pg "bin\$tool.exe") --version
-            Write-Output "$tool version check returned $LASTEXITCODE"
-          }
-          & $init -D (Join-Path $probe 'pgdata') -L (Join-Path $pg 'share') -U vmerger --pwfile $file --auth=scram-sha-256 --encoding=UTF8 --locale=C *> .local\probe\initdb.log
-          $result = $LASTEXITCODE
-          Write-Output "initdb returned $result"
-          Get-Content -LiteralPath .local\probe\initdb.log -Tail 30
-          exit $result
