@@ -46,6 +46,28 @@ def log(data, event, detail=""):
         file.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {event} {detail}\n")
 
 
+def _error_code(exc):
+    code = getattr(exc, "winerror", None)
+    return type(exc).__name__ + (f", WinError {code}" if code else "")
+
+
+def _setup_tools(label, install, *args):
+    """Retry short-lived Windows file locks. Completed archives are verified and reused."""
+    for attempt in range(3):
+        try:
+            return install(*args)
+        except (OSError, ValueError) as exc:
+            locked = isinstance(exc, PermissionError) or getattr(exc, "winerror", None) in (32, 33)
+            if attempt < 2 and locked:
+                print(f"Retrying {label} ({_error_code(exc)})", flush=True)
+                time.sleep(1 + attempt)
+                continue
+            raise RuntimeError(
+                f"Could not prepare {label} ({_error_code(exc)}). Check your internet connection, "
+                "available space and folder permissions. Retry with Start VMerger.cmd."
+            ) from exc
+
+
 def prepare(headless, install):
     if os.name != "nt" or struct.calcsize("P") != 8 or sys.version_info[:2] != (3, 12):
         raise RuntimeError("Use Windows x64 with 64-bit Python 3.12 or the portable Windows ZIP.")
@@ -103,10 +125,11 @@ def prepare(headless, install):
         run("Installing Python packages", [python, "-m", "pip", "install", "-r", "requirements.lock"])
     try:
         if not ready:
-            print("Preparing PostgreSQL, storage and FFmpeg", flush=True)
-            bootstrap()
+            native_tools = "PostgreSQL, pgvector, storage and FFmpeg"
+            print(f"Preparing {native_tools}", flush=True)
+            _setup_tools(native_tools, bootstrap)
         if not web:
-            node, pnpm = web_toolchain(tools)
+            node, pnpm = _setup_tools("Node.js and pnpm", web_toolchain, tools)
             env = dict(os.environ, PATH=str(node.parent) + os.pathsep + os.environ.get("PATH", ""))
             args = [node, pnpm, "--dir", "web"]
             run("Installing editor packages", [*args, "install", "--frozen-lockfile"], env)
@@ -114,11 +137,6 @@ def prepare(headless, install):
     except subprocess.CalledProcessError as exc:
         raise RuntimeError(
             "Could not build pgvector. Check the Visual Studio C++ tools and Windows SDK."
-        ) from exc
-    except (OSError, ValueError) as exc:
-        raise RuntimeError(
-            "Could not download, verify or extract a setup tool. Check your internet connection, "
-            "available space and folder permissions. Retry with Start VMerger.cmd."
         ) from exc
     if not in_venv:
         return "restart"
@@ -457,7 +475,7 @@ def main(argv=None):
         gui(data, args.no_browser)
         return 0
     except Exception as exc:
-        log(data, "Launcher error", type(exc).__name__)
+        log(data, "Launcher error", _error_code(exc.__cause__ or exc))
         message = (
             str(exc)
             if isinstance(exc, RuntimeError)

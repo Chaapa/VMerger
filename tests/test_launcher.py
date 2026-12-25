@@ -85,6 +85,31 @@ def test_setup_preserves_settings(tmp_path):
     assert secret_file.read_bytes() == before
 
 
+def test_setup_retries_only_temporary_file_locks(monkeypatch):
+    from scripts import launcher
+
+    delays = []
+    monkeypatch.setattr(launcher.time, "sleep", delays.append)
+    sharing = OSError("file in use")
+    sharing.winerror = 32
+    results = iter([PermissionError(), sharing, "ready", ValueError("unverified"), sharing, sharing, sharing])
+
+    def install():
+        result = next(results)
+        if isinstance(result, Exception):
+            raise result
+        return result
+
+    assert launcher._setup_tools("native tools", install) == "ready"
+    assert delays == [1, 2]
+    with pytest.raises(RuntimeError, match=r"native tools \(ValueError\)"):
+        launcher._setup_tools("native tools", install)
+    assert delays == [1, 2]
+    with pytest.raises(RuntimeError, match="WinError 32"):
+        launcher._setup_tools("native tools", install)
+    assert delays == [1, 2, 1, 2]
+
+
 def test_port_conflict_leaves_socket_open():
     with socket.socket() as service:
         service.bind(("127.0.0.1", 0))
