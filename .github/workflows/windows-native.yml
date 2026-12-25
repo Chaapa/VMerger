@@ -42,6 +42,19 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           [IO.Compression.ZipFile]::ExtractToDirectory($archive, $source)
           "CHECKOUT=$source" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+      - name: Prepare pinned native tools for the hosted runner
+        working-directory: ${{ env.CHECKOUT }}
+        run: |
+          python -B -m scripts.bootstrap_windows
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          # Extracted tools can retain the private ACL of Python's staging directory.
+          # initdb starts another copy without the runner's Administrators group.
+          $pg = Join-Path $env:CHECKOUT '.local\tools\postgres'
+          $identity = [Security.Principal.WindowsIdentity]::GetCurrent().Name
+          icacls.exe "$pg\pgsql\bin\initdb.exe"
+          icacls.exe $pg /grant "$($identity):(OI)(CI)RX" /T /Q
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          icacls.exe "$pg\pgsql\bin\initdb.exe"
       - name: Set up a fresh source checkout and verify startup
         working-directory: ${{ env.CHECKOUT }}
         run: python -B -m scripts.launcher --smoke --install
@@ -61,6 +74,8 @@ jobs:
           $pg = Join-Path $env:CHECKOUT '.local\tools\postgres\pgsql'
           $init = Join-Path $pg 'bin\initdb.exe'
           if (!(Test-Path -LiteralPath $init)) { exit 0 }
+          icacls.exe $init
+          icacls.exe (Join-Path $pg 'bin\libpq.dll')
           $probe = New-Item -ItemType Directory -Path (Join-Path $env:CHECKOUT '.local\probe')
           $file = Join-Path $probe 'password'
           [IO.File]::WriteAllText($file, [guid]::NewGuid().ToString())
