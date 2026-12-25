@@ -8,12 +8,27 @@ import webbrowser
 from pathlib import Path
 
 
+def _windows_http_handler():
+    # Read the user's choice only to order known browsers. Never run a registry command.
+    import winreg
+
+    path = r"Software\Microsoft\Windows\Shell\Associations\UrlAssociations\http\UserChoice"
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, path) as key:
+            return winreg.QueryValueEx(key, "ProgId")[0].lower()
+    except OSError:
+        return ""
+
+
 def browsers():
     if sys.platform == "win32":
-        for folder in ("PROGRAMFILES(X86)", "PROGRAMFILES", "LOCALAPPDATA"):
-            if root := os.getenv(folder):
-                yield Path(root, "Microsoft/Edge/Application/msedge.exe")
-                yield Path(root, "Google/Chrome/Application/chrome.exe")
+        paths = ["Microsoft/Edge/Application/msedge.exe", "Google/Chrome/Application/chrome.exe"]
+        if _windows_http_handler().startswith("chromehtml"):
+            paths.reverse()
+        for path in paths:
+            for folder in ("PROGRAMFILES(X86)", "PROGRAMFILES", "LOCALAPPDATA"):
+                if root := os.getenv(folder):
+                    yield Path(root, path)
     elif sys.platform == "darwin":
         for folder in (Path("/Applications"), Path.home() / "Applications"):
             for name in ("Google Chrome", "Microsoft Edge", "Chromium"):

@@ -43,6 +43,7 @@ import {
 } from "./modelRoutes";
 
 import { api, ApiError, durationLabel } from "./api";
+import { readPreference, savePreference } from "./preferences";
 
 function startHandoff() {
   const params = new URLSearchParams(location.hash.slice(1));
@@ -158,13 +159,9 @@ function MusicSearch({
   genre: string;
 }) {
   const [style, setStyle] = useState(genre);
-  const [includeOnline, setIncludeOnline] = useState(() => {
-    try {
-      return localStorage.getItem("vmerger.searchCatalogs") === "yes";
-    } catch {
-      return false;
-    }
-  });
+  const [includeOnline, setIncludeOnline] = useState(
+    () => readPreference("vmerger.searchCatalogs") === "yes",
+  );
   const [result, setResult] = useState<CatalogResult>();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -230,14 +227,7 @@ function MusicSearch({
           onChange={(e) => {
             const next = e.target.checked;
             setIncludeOnline(next);
-            try {
-              localStorage.setItem(
-                "vmerger.searchCatalogs",
-                next ? "yes" : "no",
-              );
-            } catch {
-              /* Session only */
-            }
+            savePreference("vmerger.searchCatalogs", next ? "yes" : "no");
             if (next && style.trim() && !loading) void find(true);
           }}
           disabled={loading}
@@ -302,6 +292,7 @@ function App() {
   };
   const [signedIn, setSignedIn] = useState(false);
   const [checking, setChecking] = useState(true);
+  const [sessionBlocked, setSessionBlocked] = useState(false);
   const [token, setToken] = useState("");
   const [config, setConfig] = useState({
     edit_mode: "local_edit",
@@ -352,13 +343,29 @@ function App() {
   const [creating, setCreating] = useState(false);
   const [firstVideos, setFirstVideos] = useState<File[]>([]);
   const projectFiles = useRef<HTMLInputElement>(null);
-  const [dark, setDark] = useState(localStorage.getItem("theme") === "dark");
+  const [dark, setDark] = useState(() => readPreference("theme") === "dark");
   const uploadInput = useRef<HTMLInputElement>(null);
   const musicInput = useRef<HTMLInputElement>(null);
   const [licenseNote, setLicenseNote] = useState("");
   const [suggestedGenre, setSuggestedGenre] = useState("");
   const [showMusic, setShowMusic] = useState(false);
 
+  async function loadWorkspace(justSignedIn: boolean) {
+    try {
+      const current = await api<typeof config>("/config");
+      setConfig(current);
+      if (current.cloud_enabled) setRoute(restoreChoice());
+      else changeRoute(null);
+      setSignedIn(true);
+    } catch (e) {
+      // Only a 401 immediately after a successful login suggests a blocked cookie.
+      if (justSignedIn && e instanceof ApiError && e.status === 401) {
+        setSessionBlocked(true);
+        return;
+      }
+      throw e;
+    }
+  }
   const refreshList = async () =>
     setProjects(await api<Project[]>("/projects"));
   const refresh = async (id = selected) => {
@@ -386,13 +393,7 @@ function App() {
     };
     window.addEventListener("session-expired", expired);
     Promise.resolve(handoff)
-      .then(() => api<typeof config>("/config"))
-      .then((c) => {
-        setConfig(c);
-        if (c.cloud_enabled) setRoute(restoreChoice());
-        else changeRoute(null);
-        setSignedIn(true);
-      })
+      .then(() => loadWorkspace(!!handoff))
       .catch((e) => {
         if (handoff || !(e instanceof ApiError) || e.status !== 401)
           setError(e.message);
@@ -423,7 +424,7 @@ function App() {
   }, [selected]);
   useEffect(() => {
     document.documentElement.dataset.theme = dark ? "dark" : "light";
-    localStorage.setItem("theme", dark ? "dark" : "light");
+    savePreference("theme", dark ? "dark" : "light");
   }, [dark]);
   const openProject = (id: string) => {
     setLicenseNote("");
@@ -573,6 +574,21 @@ function App() {
         <LoaderCircle className="spin" />
       </main>
     );
+  if (sessionBlocked)
+    return (
+      <main className="login">
+        <section className="login-card" role="alert">
+          <h1>This window couldn’t keep you signed in</h1>
+          <p className="muted">
+            VMerger needs a session cookie. Return to the VMerger launcher and
+            select <strong>Open in browser</strong>.
+          </p>
+          <small>
+            With Docker, run the launcher again with <code>--browser</code>.
+          </small>
+        </section>
+      </main>
+    );
   if (!signedIn)
     return (
       <main className="login">
@@ -585,9 +601,8 @@ function App() {
                 method: "POST",
                 body: JSON.stringify({ token }),
               });
-              setConfig(await api("/config"));
               setToken("");
-              setSignedIn(true);
+              await loadWorkspace(true);
             });
           }}
         >

@@ -84,6 +84,28 @@ def test_no_automatic_access_for_server(monkeypatch):
     assert not desktop.consume("x" * 43)
 
 
+@pytest.mark.parametrize(
+    "handler, first",
+    [("chromehtml", "chrome.exe"), ("msedgehtm", "msedge.exe"), ("", "msedge.exe")],
+)
+def test_windows_app_browser_preference(monkeypatch, tmp_path, handler, first):
+    # Edge is often in Program Files (x86), while Chrome lives in Program Files.
+    monkeypatch.setattr(editor_window, "_windows_http_handler", lambda: handler)
+    monkeypatch.setenv("PROGRAMFILES(X86)", str(tmp_path / "x86"))
+    monkeypatch.setenv("PROGRAMFILES", str(tmp_path / "x64"))
+    monkeypatch.delenv("LOCALAPPDATA", raising=False)
+    with monkeypatch.context() as platform:
+        platform.setattr(sys, "platform", "win32")
+        candidates = list(editor_window.browsers())
+    installed = {
+        tmp_path / "x86/Microsoft/Edge/Application/msedge.exe",
+        tmp_path / "x64/Google/Chrome/Application/chrome.exe",
+    }
+    matches = [path for path in candidates if path in installed]
+    assert matches[0].name == first
+    assert set(matches) == installed
+
+
 def test_open_window_or_browser(tmp_path, monkeypatch):
     exe = tmp_path / "browser"
     exe.touch()

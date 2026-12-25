@@ -97,6 +97,7 @@ See [Windows model requirements and larger models](../README-Windows.md#optional
 | A model download stops | Reopen **AI models → On this PC** and select **Retry download**. VMerger reuses completed model files after verifying them. Standard editing stays available. |
 | A port is busy | Stop the other VMerger copy using its launcher. The editor uses port 8000. See the [native port list](local-setup.md#source-checkout). |
 | The browser asks for a workspace key | Reopen through **Open editor** or rerun the Docker launcher. A bookmarked URL cannot issue a new ticket. Manual recovery is under **Service details → Copy workspace key** on Windows. |
+| The window can’t keep you signed in | Restore the VMerger launcher from the taskbar and choose **Open in browser**. With Docker, run the launcher with `--browser`. Sign-in needs a session cookie. The editor can still open if the browser blocks saved preferences. |
 | PostgreSQL or storage fails after moving files | Keep the original credentials, database and media together. Check **Service details → View log** or `docker compose logs --tail=80 api worker`. |
 
 Keep `.env`, `.local`, API keys and media private. Stop VMerger before backing up a native checkout. Docker uses a separate database volume. Avoid deleting volumes when troubleshooting.

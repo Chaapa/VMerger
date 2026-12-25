@@ -11,6 +11,7 @@ import {
   Film,
 } from "lucide-react";
 import type { Asset, Montage, Story, MusicShelf } from "./types";
+import { readPreference, savePreference } from "./preferences";
 
 const styles = [
   {
@@ -83,12 +84,8 @@ const genres = [
   "classical",
 ];
 function savedGenre(extra: string[] = []) {
-  try {
-    const saved = localStorage.getItem("vmerger.musicGenre") || "";
-    return [...genres, ...extra].includes(saved) ? saved : "";
-  } catch {
-    return "";
-  }
+  const saved = readPreference("vmerger.musicGenre") || "";
+  return [...genres, ...extra].includes(saved) ? saved : "";
 }
 
 type Props = {
@@ -325,11 +322,7 @@ export function AutoMontage({
                 value={musicStyle}
                 onChange={(e) => {
                   setMusicStyle(e.target.value);
-                  try {
-                    localStorage.setItem("vmerger.musicGenre", e.target.value);
-                  } catch {
-                    /* Session only */
-                  }
+                  savePreference("vmerger.musicGenre", e.target.value);
                 }}
               >
                 <option value="">From director’s notes</option>

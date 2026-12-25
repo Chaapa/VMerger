@@ -13,6 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { api } from "./api";
+import { readPreference, savePreference } from "./preferences";
 import { LocalModels } from "./LocalModels";
 import {
   choices,
@@ -185,13 +186,7 @@ export function ModelHub({
           setStatus(s);
           setWaiting(false);
           setProfile(s.client);
-          if (gpt) {
-            let first = true;
-            try {
-              first = !localStorage.getItem("vmerger.gptWelcome");
-            } catch {}
-            setWelcome(first);
-          }
+          if (gpt) setWelcome(!readPreference("vmerger.gptWelcome"));
         } else if (Date.now() > end) {
           setWaiting(false);
           setError("Sign-in was closed or expired. Try again.");
@@ -544,9 +539,7 @@ export function ModelHub({
                   <button
                     className="secondary"
                     onClick={() => {
-                      try {
-                        localStorage.setItem("vmerger.gptWelcome", "1");
-                      } catch {}
+                      savePreference("vmerger.gptWelcome", "1");
                       setWelcome(false);
                     }}
                   >
