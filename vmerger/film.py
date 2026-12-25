@@ -142,14 +142,17 @@ def _part(
             inputs += ["-threads", "2", "-t", str(skip + view.seconds + 0.35), *other]
             at = round(view.offset * fps)
             stop = min(frames, round((view.offset + view.seconds) * fps))
+            # fps sets one time-base tick per frame. Use the insert's timestamps and EOF
+            # for both boundaries, since older overlays count n from the first shared frame.
             graph += (
                 f"[{i}:V:0]trim=start={skip},setpts=PTS-STARTPTS,"
                 f"bwdif=mode=send_field:deint=interlaced,fps={fps}:start_time=0,"
                 f"scale={width}:{height}:force_original_aspect_ratio=decrease:force_divisible_by=2,"
                 f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,setsar=1,format=yuv420p,"
                 f"eq=contrast=1.025:gamma=1.025:saturation=1.07,{media.EFFECTS[clip.effect]},"
-                f"trim=end_frame={stop - at},setpts=PTS+{at}/{fps}/TB[insert{i}];"
-                f"[base{i - 1}][insert{i}]overlay=enable='between(n,{at},{stop - 1})':eof_action=repeat"
+                f"tpad=stop_mode=clone:stop_duration=0.35,trim=end_frame={stop - at},"
+                f"setpts=PTS+{at}[insert{i}];"
+                f"[base{i - 1}][insert{i}]overlay=eof_action=pass"
             )
             graph += f"[base{i}];" if i < len(clip.cutaways) else f"{fades}[composite]"
         video = ["-filter_complex_threads", "2", "-filter_complex", graph, "-map", "[composite]", "-an"]

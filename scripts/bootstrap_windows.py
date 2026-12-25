@@ -1,11 +1,14 @@
 """Pinned Windows tools for developers and the portable build."""
 
 import hashlib
+import http.client
 import os
 import shutil
+import ssl
 import subprocess
 import tarfile
 import tempfile
+import urllib.error
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -58,6 +61,40 @@ def digest(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
+def _receive(url, target):
+    with urllib.request.urlopen(url, timeout=300) as source, target.open("wb") as stream:
+        shutil.copyfileobj(source, stream)
+        length = getattr(source, "headers", {}).get("Content-Length")
+        if length and stream.tell() != int(length):
+            raise ConnectionError("Incomplete setup download")
+
+
+def _download(name, url, target):
+    try:
+        _receive(url, target)
+    except (urllib.error.URLError, http.client.HTTPException, ssl.SSLError, ConnectionError, TimeoutError) as exc:
+        print(f"Retrying {name} after {type(exc).__name__}", flush=True)
+        # Windows curl uses the system trust store. Keep TLS and the pinned hash mandatory.
+        root = os.environ.get("SystemRoot")
+        curl = Path(root) / "System32/curl.exe" if os.name == "nt" and root else None
+        if curl is None or not curl.is_file():
+            _receive(url, target)
+            return
+        result = subprocess.run(
+            [
+                curl, "--disable", "--fail", "--location", "--silent", "--show-error",
+                "--proto", "=https", "--proto-redir", "=https", "--connect-timeout", "30",
+                "--max-time", "600", "--retry", "2", "--output", target, url,
+            ],
+            creationflags=subprocess.CREATE_NO_WINDOW,
+        )
+        if result.returncode:
+            raise RuntimeError(
+                f"Download of {name} failed (curl error {result.returncode}). "
+                "Check your network and retry with Start VMerger.cmd."
+            ) from exc
+
+
 def verified(package, archive):
     name, url, expected = package
     if archive.is_file() and digest(archive) == expected:
@@ -65,8 +102,7 @@ def verified(package, archive):
     print(f"Downloading {name}", flush=True)
     with tempfile.TemporaryDirectory(dir=archive.parent) as stage:
         part = Path(stage) / "download"
-        with urllib.request.urlopen(url, timeout=300) as source, part.open("wb") as target:
-            shutil.copyfileobj(source, target)
+        _download(name, url, part)
         if digest(part) != expected:
             raise ValueError(f"Checksum mismatch for {name}. Retry the download.")
         part.replace(archive)

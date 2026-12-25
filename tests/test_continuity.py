@@ -310,9 +310,12 @@ def test_overlay_preserves_every_speech_sample_and_review_uses_the_export(tmp_pa
     assert d == 6
     assert "Lowered music in 1" in (tmp_path / "mix-review.txt").read_text()
     raw = media.run(
-        media.command() + ["-i", str(o), "-vf", "fps=1,scale=1:1,format=rgb24", "-an", "-f", "rawvideo", "-"]
+        media.command() + ["-i", str(o), "-vf", "scale=1:1,format=rgb24", "-an", "-f", "rawvideo", "-"]
     )
-    assert [r > b for r, b in zip(raw[0::3], raw[2::3])] == [True, False, True, False, False, False]
+    red = [r > b for r, b in zip(raw[0::3], raw[2::3])]
+    assert len(red) == 180
+    # The first and last frames fade to black. Check both cutaway boundaries at 30 fps.
+    assert red[1:-1] == [i < 30 or 60 <= i < 90 for i in range(1, 179)]
     clear = clip(0, 4, "dialogue")
     pcm = tmp_path / "plain.pcm"
     film._part(src, tmp_path / "plain.mp4", pcm, clear, True, 30, 120, True, False, True, film._encoder(30))

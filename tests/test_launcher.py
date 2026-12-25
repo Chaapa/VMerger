@@ -121,6 +121,46 @@ def test_low_space_and_version_check(tmp_path, monkeypatch):
         manager.setup()
 
 
+def test_short_download_is_retried_and_verified(tmp_path, monkeypatch):
+    archive = tmp_path / "tool.zip"
+    payload = b"complete"
+    short = io.BytesIO(payload[:3])
+    short.headers = {"Content-Length": str(len(payload))}
+    responses = iter([short, io.BytesIO(payload)])
+    monkeypatch.delenv("SystemRoot", raising=False)
+    monkeypatch.setattr(bootstrap_windows.urllib.request, "urlopen", lambda *a, **kw: next(responses))
+    package = ("example", "https://invalid.example", bootstrap_windows.hashlib.sha256(payload).hexdigest())
+    assert bootstrap_windows.verified(package, archive).read_bytes() == payload
+    assert bootstrap_windows.verified(package, archive) == archive
+    assert list(tmp_path.iterdir()) == [archive]
+
+
+def test_windows_retry_still_requires_checksum(tmp_path, monkeypatch):
+    archive = tmp_path / "tool.zip"
+    archive.write_bytes(b"old")
+    curl = tmp_path / "System32/curl.exe"
+    curl.parent.mkdir()
+    curl.touch()
+    env = SimpleNamespace(name="nt", environ={"SystemRoot": str(tmp_path)})
+    monkeypatch.setattr(bootstrap_windows, "os", env)
+    monkeypatch.setattr(bootstrap_windows.subprocess, "CREATE_NO_WINDOW", 0, raising=False)
+
+    def offline(*args, **kwargs):
+        raise TimeoutError()
+
+    def fallback(cmd, **kwargs):
+        assert cmd[:2] == [curl, "--disable"]
+        assert "--insecure" not in cmd and cmd[cmd.index("--proto-redir") + 1] == "=https"
+        cmd[cmd.index("--output") + 1].write_bytes(b"wrong")
+        return SimpleNamespace(returncode=0)
+
+    monkeypatch.setattr(bootstrap_windows.urllib.request, "urlopen", offline)
+    monkeypatch.setattr(bootstrap_windows.subprocess, "run", fallback)
+    with pytest.raises(ValueError, match="Checksum"):
+        bootstrap_windows.verified(("example", "https://invalid.example", "broken"), archive)
+    assert archive.read_bytes() == b"old"
+
+
 def test_bad_download_preserves_last_file(tmp_path, monkeypatch):
     archive = tmp_path / "tool.zip"
     archive.write_bytes(b"old")
