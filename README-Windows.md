@@ -1,6 +1,6 @@
 # VMerger for Windows 11 x64
 
-## Studio 5.5.1 RC2
+## Studio 5.5.1 RC3
 
 **Portable Windows ZIP** · Extract the whole folder, then double-click **Start VMerger.cmd**. You can try the sample without installing Python, Visual Studio, Docker or AI models. Close any running copy before starting this one. If your antivirus flags the file, stop and leave it in quarantine.
 

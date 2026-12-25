@@ -96,7 +96,7 @@ def check(archive, work):
     def owned():
         result = []
         for p in psutil.process_iter(["exe"]):
-            if p.info["exe"] and Path(p.info["exe"]).is_relative_to(app):
+            if p.info["exe"] and Path(p.info["exe"]).resolve().is_relative_to(app):
                 result.append(p)
         return result
 
@@ -181,7 +181,7 @@ def check(archive, work):
         assert view["jobs"][-1]["status"] == "cancelled" and len(view["renders"]) == 2
         assert view["stories"][0]["current_version_id"] == result["version_id"]
         worker = next(p for p in owned() if "vmerger.worker" in p.cmdline())
-        assert worker.exe() == str(bin) and str(data / "runs") in str(worker.cmdline()[-1])
+        assert bin.samefile(worker.exe()) and str(data / "runs") in str(worker.cmdline()[-1])
         worker.terminate()
         assert third.wait(90) != 0 and not owned()
     finally:

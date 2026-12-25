@@ -2,7 +2,7 @@
 
 VMerger is a local video editor that turns a folder of clips into a first cut. Pick a style and length, lock the parts you like, then replace individual shots and compare the MP4 exports. You can edit without an AI account.
 
-**[Download source ZIP · 5.5.1 RC2](https://github.com/Chaapa/VMerger/archive/refs/tags/v5.5.1-rc.2.zip)** · [SHA-256 and scan results](docs/verification/5.5.1-rc.2.md) · [Setup in English](docs/first-run.md) · [Инструкция на русском](docs/first-run-ru.md)
+**[Download source ZIP · 5.5.1 RC3](https://github.com/Chaapa/VMerger/archive/refs/tags/v5.5.1-rc.3.zip)** · [Check the download](docs/downloads.md) · [Setup in English](docs/first-run.md) · [Инструкция на русском](docs/first-run-ru.md)
 
 ## Example edit · Seoul & Jeju
 
@@ -14,14 +14,14 @@ I asked VMerger to make a 24-second travel film from ten clips. The first cut mi
 
 ## Try it from GitHub
 
-The [source ZIP](https://github.com/Chaapa/VMerger/archive/refs/tags/v5.5.1-rc.2.zip) builds the editor on your computer. Extract it to a new folder. The demo shows Studio 5.3.
+The [source ZIP](https://github.com/Chaapa/VMerger/archive/refs/tags/v5.5.1-rc.3.zip) builds the editor on your computer. Extract it to a new folder. The demo shows Studio 5.3.
 
-**Windows download notice.** Defender quarantined an earlier archive. The [5.5.1 RC2 scan](docs/verification/5.5.1-rc.2.md) found no threats. If you see a warning, stop and [check the download](docs/downloads.md).
+**Windows download notice.** Defender quarantined an earlier archive. If you see a warning, stop and [check the download](docs/downloads.md).
 
 To get the same revision with Git, use a fresh folder.
 
 ```sh
-git clone --depth 1 --branch v5.5.1-rc.2 https://github.com/Chaapa/VMerger.git VMerger-test
+git clone --depth 1 --branch v5.5.1-rc.3 https://github.com/Chaapa/VMerger.git VMerger-test
 cd VMerger-test
 ```
 

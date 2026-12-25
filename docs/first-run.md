@@ -8,14 +8,14 @@ Start with the built-in sample. You’ll make an eight-second MP4, change its la
 
 ## 1. Download the source
 
-[Download the 5.5.1 RC2 source ZIP](https://github.com/Chaapa/VMerger/archive/refs/tags/v5.5.1-rc.2.zip) and extract the whole folder to a short, writable path. On Windows, for example, use `C:\Video\VMerger-5.5.1-rc.2`. Open the folder containing `README.md`, `compose.yaml` and `Start VMerger.cmd`. Run commands from that folder. The ZIP is source code. It builds the app on your computer.
+[Download the 5.5.1 RC3 source ZIP](https://github.com/Chaapa/VMerger/archive/refs/tags/v5.5.1-rc.3.zip) and extract the whole folder to a short, writable path. On Windows, for example, use `C:\Video\VMerger-5.5.1-rc.3`. Open the folder containing `README.md`, `compose.yaml` and `Start VMerger.cmd`. Run commands from that folder. The ZIP is source code. It builds the app on your computer.
 
 [Check the download and read the earlier Defender notice](downloads.md). If your antivirus flags a download, leave it in quarantine and stop setup. Keep protection enabled.
 
 If you prefer Git, use a fresh folder.
 
 ```sh
-git clone --depth 1 --branch v5.5.1-rc.2 https://github.com/Chaapa/VMerger.git VMerger-test
+git clone --depth 1 --branch v5.5.1-rc.3 https://github.com/Chaapa/VMerger.git VMerger-test
 cd VMerger-test
 ```
 

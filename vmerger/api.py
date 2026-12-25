@@ -36,7 +36,7 @@ from .local_models import models as local_models
 from .pipeline import assets_for
 from .providers import ProviderRouter
 
-app = FastAPI(title="VMerger", version="5.5.1-rc.2", docs_url=None, redoc_url=None, openapi_url=None)
+app = FastAPI(title="VMerger", version="5.5.1-rc.3", docs_url=None, redoc_url=None, openapi_url=None)
 
 
 def signer():

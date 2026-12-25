@@ -81,6 +81,14 @@ def same_process(record):
     return None
 
 
+def same_executable(actual, expected):
+    """Windows can report an 8.3 path for a child of a native launcher."""
+    try:
+        return expected.samefile(actual)
+    except (OSError, ValueError):
+        return False
+
+
 def listening(process, port):
     return any(
         s.status == "LISTEN" and s.laddr == (LOOPBACK, port) for s in process.net_connections(kind="tcp")
@@ -164,7 +172,7 @@ class Supervisor:
                 return None
             fields = path.read_bytes().decode("utf-8", errors="replace").splitlines()
             if (
-                Path(p.exe()) != self.pg / "postgres.exe"
+                not same_executable(p.exe(), self.pg / "postgres.exe")
                 or int(fields[0]) != p.pid
                 or abs(float(fields[2]) - p.create_time()) > 3
                 or "-D" not in args
@@ -172,7 +180,7 @@ class Supervisor:
             ):
                 return None
         elif key == "Storage":
-            if Path(p.exe()) != self.tools / "weed/weed.exe" or f"-dir={self.store}" not in args:
+            if not same_executable(p.exe(), self.tools / "weed/weed.exe") or f"-dir={self.store}" not in args:
                 return None
         elif key in ("API", "Worker"):
             if Path(p.exe()).resolve() not in {

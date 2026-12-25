@@ -149,6 +149,30 @@ def test_port_conflict_leaves_socket_open():
         assert service.getsockname()[1] == port
 
 
+def test_postgres_ownership_matches_file_identity_and_the_cluster(tmp_path, monkeypatch):
+    manager = native.Supervisor(tmp_path, False)
+    manager.pg = tmp_path / "PostgreSQL binaries"
+    manager.pg.mkdir()
+    exe = manager.pg / "postgres.exe"
+    exe.write_bytes(b"test fixture")
+    alias = tmp_path / "postgres.exe"
+    alias.hardlink_to(exe)
+    manager.cluster.mkdir()
+    (manager.cluster / "postmaster.pid").write_text("123\ncluster\n1000\n")
+    args = [str(alias), "-D", str(manager.cluster)]
+    proc = SimpleNamespace(pid=123, exe=lambda: str(alias), create_time=lambda: 1000.5)
+    manager.owned["PostgreSQL"] = {"args": args}
+    monkeypatch.setattr(native, "same_process", lambda record: proc)
+    assert manager.get("PostgreSQL") is proc
+    args[-1] = str(tmp_path / "other")
+    assert manager.get("PostgreSQL") is None
+    args[-1] = str(manager.cluster)
+    alias.unlink()
+    assert manager.get("PostgreSQL") is None
+    alias.write_bytes(exe.read_bytes())
+    assert manager.get("PostgreSQL") is None
+
+
 def test_wrong_program_path_or_creation_time_is_never_owned(tmp_path):
     process = psutil.Process()
     record = native.identity(process)

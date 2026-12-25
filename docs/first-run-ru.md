@@ -6,14 +6,14 @@
 
 ## 1. Скачай проект
 
-[Скачать исходники 5.5.1 RC2 с GitHub](https://github.com/Chaapa/VMerger/archive/refs/tags/v5.5.1-rc.2.zip). Распакуй архив целиком в новую папку с коротким путём, например `C:\Video\VMerger-5.5.1-rc.2`. Внутри должны лежать `README.md`, `compose.yaml` и `Start VMerger.cmd`. Все команды ниже запускай из этой папки. В архиве находятся исходники. При первом запуске приложение собирается на компьютере.
+[Скачать исходники 5.5.1 RC3 с GitHub](https://github.com/Chaapa/VMerger/archive/refs/tags/v5.5.1-rc.3.zip). Распакуй архив целиком в новую папку с коротким путём, например `C:\Video\VMerger-5.5.1-rc.3`. Внутри должны лежать `README.md`, `compose.yaml` и `Start VMerger.cmd`. Все команды ниже запускай из этой папки. В архиве находятся исходники. При первом запуске приложение собирается на компьютере.
 
 [Проверка загрузки и предупреждение о предыдущем архиве](downloads.md). Если антивирус заблокировал файл, оставь его в карантине. Не запускай установку и не добавляй исключений.
 
 Если пользуешься Git, можешь получить ту же версию через терминал.
 
 ```sh
-git clone --depth 1 --branch v5.5.1-rc.2 https://github.com/Chaapa/VMerger.git VMerger-test
+git clone --depth 1 --branch v5.5.1-rc.3 https://github.com/Chaapa/VMerger.git VMerger-test
 cd VMerger-test
 ```
 
