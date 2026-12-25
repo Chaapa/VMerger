@@ -15,7 +15,7 @@ permissions:
   contents: read
 jobs:
   portable:
-    runs-on: windows-2022
+    runs-on: windows-2025
     timeout-minutes: 35
     env:
       PYTHONUTF8: '1'
@@ -31,7 +31,7 @@ jobs:
       - run: python -m pytest -q tests/test_launcher_ui.py tests/test_launcher.py tests/test_desktop.py tests/test_source_archive.py
       - name: Extract a clean copy under the Windows user profile
         run: |
-          $source = Join-Path $env:USERPROFILE "VMerger-$env:GITHUB_RUN_ID"
+          $source = Join-Path $env:USERPROFILE 'VMerger-test'
           $archive = Join-Path $env:RUNNER_TEMP 'VMerger-source.zip'
           git -c core.autocrlf=false archive --format=zip --output="$archive" HEAD
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
